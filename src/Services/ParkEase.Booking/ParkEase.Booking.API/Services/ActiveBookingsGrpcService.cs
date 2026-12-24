@@ -1,0 +1,48 @@
+using Grpc.Core;
+using ParkEase.Booking.Application.Interfaces;
+using ParkEase.Booking.Grpc;
+
+namespace ParkEase.Booking.API.Services;
+
+/// <summary>
+/// gRPC entry point for Booking's internal active-bookings-check operation,
+/// called by Vehicle over gRPC. Mirrors BookingController.ActiveCountInternal
+/// — both delegate to the same <see cref="IBookingService"/>, so there is no
+/// duplicated business logic between this and the REST controller.
+///
+/// Internal-service auth (X-Internal-Key) is enforced by
+/// <see cref="Grpc.InternalKeyAuthInterceptor"/>, registered globally in
+/// Program.cs — same pattern as every other server converted so far in this
+/// migration.
+/// </summary>
+public sealed class ActiveBookingsGrpcService : ActiveBookingsService.ActiveBookingsServiceBase
+{
+    private readonly IBookingService _service;
+
+    public ActiveBookingsGrpcService(IBookingService service)
+    {
+        _service = service;
+    }
+
+    public override async Task<ActiveBookingsCheckMessage> CheckActiveBookings(
+        CheckActiveBookingsRequest request, ServerCallContext context)
+    {
+        var vehicleId = ParseGuid(request.VehicleId, nameof(request.VehicleId));
+
+        var result = await _service.CheckActiveBookingsAsync(vehicleId, context.CancellationToken);
+
+        return new ActiveBookingsCheckMessage
+        {
+            HasActiveBookings  = result.HasActiveBookings,
+            ActiveBookingCount = result.ActiveBookingCount,
+        };
+    }
+
+    private static Guid ParseGuid(string value, string fieldName)
+    {
+        if (!Guid.TryParse(value, out var parsed))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, $"'{fieldName}' is not a valid GUID."));
+
+        return parsed;
+    }
+}

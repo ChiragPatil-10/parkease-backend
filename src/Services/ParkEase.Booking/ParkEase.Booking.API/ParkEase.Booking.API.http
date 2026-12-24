@@ -1,0 +1,44 @@
+@ParkEase.Booking.API_HostAddress = http://localhost:5199
+# Through the Gateway use http://localhost:5000 (same paths).
+@driverToken = <paste a Driver access token>
+@bookingId   = <booking id>
+
+### Create a booking. It starts Pending and is Confirmed only after the driver pays (see the Payment .http file).
+# totalAmount = spot pricePerHour x whole hours (1-4). An unpaid booking is cancelled
+# (spot released, payment voided) after BookingRules:PaymentTimeoutMinutes (default 15).
+POST {{ParkEase.Booking.API_HostAddress}}/api/bookings
+Authorization: Bearer {{driverToken}}
+Content-Type: application/json
+
+{
+  "lotId": "00000000-0000-0000-0000-000000000000",
+  "spotId": "00000000-0000-0000-0000-000000000000",
+  "vehicleId": "00000000-0000-0000-0000-000000000000",
+  "startTime": "2026-10-27T12:30:00Z",
+  "totalAmount": 20,
+  "idempotencyKey": "my-unique-key-1"
+}
+
+### Poll a booking. While status is "Pending", paymentDueAt is when it is cancelled if still unpaid (null otherwise).
+GET {{ParkEase.Booking.API_HostAddress}}/api/bookings/{{bookingId}}
+Authorization: Bearer {{driverToken}}
+
+### My bookings
+GET {{ParkEase.Booking.API_HostAddress}}/api/bookings/my
+Authorization: Bearer {{driverToken}}
+
+### Check in (booking must be Confirmed, i.e. paid)
+POST {{ParkEase.Booking.API_HostAddress}}/api/bookings/{{bookingId}}/checkin
+Authorization: Bearer {{driverToken}}
+
+### Check out
+POST {{ParkEase.Booking.API_HostAddress}}/api/bookings/{{bookingId}}/checkout
+Authorization: Bearer {{driverToken}}
+
+### Cancel. Allowed while Pending or Confirmed (a paid booking is refunded in full).
+# 409 "Cannot cancel after check-in." once CheckedIn: check out instead.
+POST {{ParkEase.Booking.API_HostAddress}}/api/bookings/{{bookingId}}/cancel
+Authorization: Bearer {{driverToken}}
+Content-Type: application/json
+
+{ "reason": "Changed my plans" }
