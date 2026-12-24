@@ -1,0 +1,50 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>381ad87d-fb69-49f2-b3ce-4c45682b42a0</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+   
+   
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" Version="8.0.1" />
+    <PackageReference Include="AspNetCore.HealthChecks.Redis" Version="8.0.1" />
+    <PackageReference Include="AutoMapper" Version="16.1.1" />
+   
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
+   
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.26" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.7" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.0" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.63.0" />
+
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ParkEase.ParkingLot.Application\ParkEase.ParkingLot.Application.csproj" />
+    <ProjectReference Include="..\ParkEase.ParkingLot.Infrastructure\ParkEase.ParkingLot.Infrastructure.csproj" />
+    <ProjectReference Include="..\ParkEase.ParkingLot.Domain\ParkEase.ParkingLot.Domain.csproj" />
+
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Compiled as the SERVER side. Two independent clients (Booking, Spot)
+         each compile their own copy of this same file — see lot.proto's
+         header comment. -->
+    <Protobuf Include="..\..\..\..\protos\lot.proto" GrpcServices="Server" />
+
+    <!-- Auth's internal service, compiled as the CLIENT side (Notification compiles the
+         same file as a client; Auth.API compiles the server side). Used to look up
+         manager names for the admin lot lists. -->
+    <Protobuf Include="..\..\..\..\protos\auth.proto" GrpcServices="Client" />
+  </ItemGroup>
+
+</Project>

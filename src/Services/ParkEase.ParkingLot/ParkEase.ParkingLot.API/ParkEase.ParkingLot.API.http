@@ -1,0 +1,6 @@
+@ParkEase.ParkingLot.API_HostAddress = http://localhost:5286
+
+GET {{ParkEase.ParkingLot.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
