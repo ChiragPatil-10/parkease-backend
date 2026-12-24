@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -164,8 +165,17 @@ public static class ServiceCollectionExtensions
     private static string GetIp(HttpContext context) =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
-    private static string GetUserOrIp(HttpContext context) =>
-        context.User.Identity?.IsAuthenticated == true
-            ? context.User.Identity.Name ?? GetIp(context)
-            : GetIp(context);
+    /// <summary>
+    /// The user id from the token, or the IP address for anonymous calls. The tokens carry no name claim, so
+    /// Identity.Name is always null. The prefixes keep the two kinds of key apart.
+    /// </summary>
+    private static string GetUserOrIp(HttpContext context)
+    {
+        // "sub" arrives as NameIdentifier when the JWT handler maps inbound claims.
+        var userId = context.User.Identity?.IsAuthenticated == true
+            ? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? context.User.FindFirst("sub")?.Value
+            : null;
+
+        return string.IsNullOrEmpty(userId) ? $"ip:{GetIp(context)}" : $"user:{userId}";
+    }
 }
