@@ -69,10 +69,20 @@ public sealed class BookingRepository : IBookingRepository
 
     public async Task AddAsync(BookingEntity booking, CancellationToken ct = default)
     {
+        // One active booking per vehicle. The lock makes a second request for the same vehicle wait until this
+        // one is committed, so both cannot pass the check. PostgreSQL drops it when the transaction ends.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({booking.VehicleId.ToString()}, 0))", ct);
+
+        if (await CountActiveByVehicleIdAsync(booking.VehicleId, ct) > 0)
+            throw new VehicleAlreadyBookedException();
+
         await _db.Bookings.AddAsync(booking, ct);
         try
         {
             await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
         {

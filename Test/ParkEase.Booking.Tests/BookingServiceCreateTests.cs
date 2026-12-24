@@ -307,6 +307,41 @@ public class BookingServiceCreateTests
         _cache.Verify(c => c.RemoveAsync($"idempotency:http:{DriverId}:key-1", It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // ── One active booking per vehicle (PD-03, BE-016) ────────────────────────
+
+    private void VehicleIsBusy() =>
+        _repo.Setup(r => r.AddAsync(It.IsAny<BookingEntity>(), It.IsAny<CancellationToken>()))
+             .ThrowsAsync(new VehicleAlreadyBookedException());
+
+    [Test]
+    public void AVehicleWithAnActiveBooking_IsAConflict_AndTheKeyCanBeUsedAgain()
+    {
+        VehicleIsBusy();
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateAsync(DriverId, Request(), CancellationToken.None))!;
+
+        Assert.That(ex.Message, Is.EqualTo("This vehicle already has an active booking. Finish or cancel that booking first."));
+        _saga.VerifyNoOtherCalls();
+        _cache.Verify(c => c.RemoveAsync($"idempotency:http:{DriverId}:key-1", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task ADoubleClick_IsAReplay_NotABusyVehicle()
+    {
+        var winner = BookingEntity.Create(
+            DriverId, LotId, SpotId, VehicleId, VehicleType.FourWheeler, Now.AddMinutes(15), 25m, "key-1");
+        _repo.SetupSequence(r => r.GetByIdempotencyKeyAsync(DriverId, "key-1", It.IsAny<CancellationToken>()))
+             .ReturnsAsync((BookingEntity?)null)
+             .ReturnsAsync(winner);
+        VehicleIsBusy();
+
+        var (booking, wasReplay) = await _service.CreateAsync(DriverId, Request(), CancellationToken.None);
+
+        Assert.That((booking.BookingId, wasReplay), Is.EqualTo((winner.BookingId, true)));
+        _saga.VerifyNoOtherCalls();
+    }
+
     // ── Vehicle type of the spot vs the vehicle ─────────────────────────────────
 
     [TestCase("TwoWheeler",  "Heavy",       "Heavy")]
