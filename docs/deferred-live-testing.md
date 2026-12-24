@@ -1,6 +1,6 @@
 # Deferred live testing
 
-40 tests for the backend and the frontend. **None has been run.** Start only when you decide to. Frontend tests need the frontend branches merged first.
+40 tests for the backend and the frontend. **None has been run.** Start only when you decide to.
 
 | Test | Bug | Module | Result |
 |---|---|---|---|
@@ -324,10 +324,10 @@
 ## LT-24: FE-001
 
 - **Module:** Find lots (driver)
-- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, merged as 27e4247
 - **Original issue:** City results and the location banner are squeezed on phones.
 - **Changes made:** One column on phones, two from `sm`, three from `lg`. The banner stacks below `sm`.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1034 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open Find lots at 375 px without location access and search a city.
 - **Expected result:** One card per row, banner text is readable.
@@ -336,10 +336,10 @@
 ## LT-25: FE-002
 
 - **Module:** My Lots (manager)
-- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, merged as 27e4247
 - **Original issue:** Lot buttons run past the card on phones.
 - **Changes made:** Stop shrinking only from `sm` upwards.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1034 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open My Lots at 375 px with an approved lot.
 - **Expected result:** Buttons stay inside the card.
@@ -348,10 +348,10 @@
 ## LT-26: FE-003
 
 - **Module:** Lot detail (driver)
-- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, merged as 27e4247
 - **Original issue:** The vehicle dropdown is wider than the summary card.
 - **Changes made:** Add `min-w-0` to the value cell.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1034 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** As a driver with two cars, open a lot at 375 px.
 - **Expected result:** The dropdown stays inside the card.
@@ -360,10 +360,10 @@
 ## LT-27: FE-004
 
 - **Module:** Bulk create spots (manager)
-- **Branch and commit:** `fix/bulk-create-dropdowns`, 7d0855b, frontend repository, not merged
+- **Branch and commit:** `fix/bulk-create-dropdowns`, 7d0855b, frontend repository, merged as 0a195c3
 - **Original issue:** The vehicle type dropdown can show a different value from the one that is sent.
 - **Changes made:** Mark the chosen option with `[selected]`.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1035 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open bulk create, enter a number and price, and create without touching the dropdowns.
 - **Expected result:** The page shows Four Wheeler and the saved spot is Four Wheeler.
@@ -372,10 +372,10 @@
 ## LT-28: FE-005
 
 - **Module:** Spots (manager)
-- **Branch and commit:** `fix/manager-spots-lot-selection`, 426ea9b, frontend repository, not merged
+- **Branch and commit:** `fix/manager-spots-lot-selection`, 4086558, frontend repository, merged as 409bb65
 - **Original issue:** After bulk create the page opens the first lot, not the one just edited.
 - **Changes made:** Read `?lotId=` and send it from bulk create.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1032 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** With two lots, bulk create spots in the second one. Repeat with Cancel.
 - **Expected result:** The second lot opens.
@@ -384,10 +384,10 @@
 ## LT-29: FE-006
 
 - **Module:** Booking detail (driver)
-- **Branch and commit:** `fix/pending-booking-refresh`, 873c705, frontend repository, not merged
+- **Branch and commit:** `fix/pending-booking-refresh`, 873c705, frontend repository, merged as 3553fe5
 - **Original issue:** A booking that waits for payment never updates by itself.
 - **Changes made:** Read the booking again every 10 seconds while it is Pending, except while the driver is paying or cancelling.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1038 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Leave a Pending booking open until its payment time ends.
 - **Expected result:** It changes to Cancelled without a reload.
@@ -396,10 +396,10 @@
 ## LT-30: FE-007
 
 - **Module:** Lot detail, Spots
-- **Branch and commit:** `fix/text-contrast`, a7380fb, frontend repository, not merged
+- **Branch and commit:** `fix/text-contrast`, a7380fb, frontend repository, merged as 471d669
 - **Original issue:** White spot numbers are hard to read on the coloured tiles.
 - **Changes made:** Use the existing `ink` colour: 7.83:1, 9.88:1 and 4.56:1.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1039 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Look at available, reserved and occupied tiles in both grids.
 - **Expected result:** All numbers are easy to read.
@@ -408,10 +408,10 @@
 ## LT-31: FE-008
 
 - **Module:** Create and edit lot (manager)
-- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, not merged
+- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, merged as a589151
 - **Original issue:** A design label is shown above the page.
 - **Changes made:** Remove it.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1041 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open Create lot.
 - **Expected result:** No design label at the top.
@@ -420,10 +420,10 @@
 ## LT-32: FE-009
 
 - **Module:** All pages
-- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, not merged
+- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, merged as a589151
 - **Original issue:** The browser tab says "ParkeaseFrontend".
 - **Changes made:** Change the title.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1041 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Look at the browser tab.
 - **Expected result:** ParkEase.
@@ -432,10 +432,10 @@
 ## LT-33: FE-010
 
 - **Module:** Spots (manager)
-- **Branch and commit:** `fix/manager-spots-lot-selection`, 426ea9b, frontend repository, not merged
+- **Branch and commit:** `fix/manager-spots-lot-selection`, 4086558, frontend repository, merged as 409bb65
 - **Original issue:** Another lot's spots can appear after switching lots.
 - **Changes made:** Ignore old answers, clear the grid on a switch, and hide the empty text after an error.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1032 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** On a slow connection, switch quickly between two lots.
 - **Expected result:** The grid always belongs to the selected lot.
@@ -444,10 +444,10 @@
 ## LT-34: FE-011
 
 - **Module:** Spots (manager)
-- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, merged as 27e4247
 - **Original issue:** Spot tiles are too narrow on phones.
 - **Changes made:** Four columns on phones, eight from `sm`.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1034 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open Spots at 375 px.
 - **Expected result:** Numbers fit inside the tiles.
@@ -456,10 +456,10 @@
 ## LT-35: FE-012
 
 - **Module:** Find lots (driver)
-- **Branch and commit:** `fix/location-timeout`, e466765, frontend repository, not merged
+- **Branch and commit:** `fix/location-timeout`, e466765, frontend repository, merged as 7713ee8
 - **Original issue:** The page can stay on "Checking location access" forever.
 - **Changes made:** Add a 10 second limit. The existing fallback then runs.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1040 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Allow location in the browser but turn it off in the system, then open Find lots.
 - **Expected result:** City search appears after about 10 seconds.
@@ -468,10 +468,10 @@
 ## LT-36: FE-013
 
 - **Module:** Approval queue (admin)
-- **Branch and commit:** `fix/approval-queue-last-page`, e24454f, frontend repository, not merged
+- **Branch and commit:** `fix/approval-queue-last-page`, e24454f, frontend repository, merged as 7849f65
 - **Original issue:** The queue looks empty after the last item on a later page is handled.
 - **Changes made:** Load the last page instead, as the users and lots pages already do.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1041 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** With 11 pending applications, open page 2 and approve the only one there.
 - **Expected result:** Page 1 opens with the other 10.
@@ -480,10 +480,10 @@
 ## LT-37: FE-014
 
 - **Module:** Booking review (driver)
-- **Branch and commit:** `fix/show-refusal-reasons`, 8d598b5, frontend repository, not merged
+- **Branch and commit:** `fix/show-refusal-reasons`, 8d598b5, frontend repository, merged as 63b52af
 - **Original issue:** The reason for a refused booking is hidden.
 - **Changes made:** Show the 409 message and a link back to the spots.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1039 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open booking review, close the lot as manager, then press Pay.
 - **Expected result:** "This parking lot is closed." and a link back.
@@ -492,10 +492,10 @@
 ## LT-38: FE-015
 
 - **Module:** 13 pages and dialogs with error boxes, Find lots
-- **Branch and commit:** `fix/text-contrast`, a7380fb, frontend repository, not merged
+- **Branch and commit:** `fix/text-contrast`, a7380fb, frontend repository, merged as 471d669
 - **Original issue:** Some error and status text is below AA contrast.
 - **Changes made:** Red 700 (5.88:1) and green 700 (4.94:1).
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1039 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Cause an error message on login and on My Lots.
 - **Expected result:** Darker red text, easy to read.
@@ -504,10 +504,10 @@
 ## LT-39: FE-016
 
 - **Module:** Register driver, Register manager
-- **Branch and commit:** `fix/show-refusal-reasons`, 8d598b5, frontend repository, not merged
+- **Branch and commit:** `fix/show-refusal-reasons`, 8d598b5, frontend repository, merged as 63b52af
 - **Original issue:** A refused registration only says "Validation failed."
 - **Changes made:** Show the first field message.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1039 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Register with a name longer than 100 characters.
 - **Expected result:** The message says the name is too long.
@@ -516,10 +516,10 @@
 ## LT-40: FE-017
 
 - **Module:** Find lots, Lot detail
-- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, not merged
+- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, merged as a589151
 - **Original issue:** Wrong plural for one item.
 - **Changes made:** Choose the word by the count.
-- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Verification so far:** Passed. All 1041 unit tests ran after the merge. Not live tested.
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Search a city with one lot. Set the duration to 1 hour.
 - **Expected result:** "1 LOT IN" and "1 hr".
