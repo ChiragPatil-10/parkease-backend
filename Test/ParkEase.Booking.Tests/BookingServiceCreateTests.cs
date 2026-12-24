@@ -143,13 +143,39 @@ public class BookingServiceCreateTests
         _saga.Verify(s => s.SendAsync(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Test]
+    public void Create_WhenTheLotWasDeleted_IsRefused_AndNothingIsCreated()
+    {
+        _lots.Setup(l => l.GetLotAsync(LotId, It.IsAny<CancellationToken>())).ReturnsAsync((LotDto?)null);
+
+        Assert.ThrowsAsync<KeyNotFoundException>(
+            () => _service.CreateAsync(DriverId, Request(), CancellationToken.None));
+        AssertNothingCreated();
+    }
+
+    [TestCase(true, false, "This parking lot is closed.")]
+    [TestCase(false, true, "This parking lot is not available for booking.")]
+    [TestCase(false, false, "This parking lot is not available for booking.")]
+    public void Create_WhenTheLotIsClosedOrNotApproved_IsRefused_AndNothingIsCreated(
+        bool approved, bool open, string message)
+    {
+        _lots.Setup(l => l.GetLotAsync(LotId, It.IsAny<CancellationToken>()))
+             .ReturnsAsync(new LotDto(LotId, Guid.NewGuid(), approved, open, 10, 5, "Central Plaza"));
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateAsync(DriverId, Request(), CancellationToken.None))!;
+
+        Assert.That(ex.Message, Is.EqualTo(message));
+        AssertNothingCreated();
+    }
+
     [TestCase("")]
     [TestCase(null)]
-    public async Task Create_WhenLotNameIsEmptyOrLotMissing_StillCreatesBooking_WithNullLotName(string? name)
+    public async Task Create_WhenLotNameIsEmpty_StillCreatesBooking_WithNullLotName(string? name)
     {
         CaptureAdded();
         _lots.Setup(l => l.GetLotAsync(LotId, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(name is null ? null : new LotDto(LotId, Guid.NewGuid(), true, true, 10, 5, name));
+             .ReturnsAsync(new LotDto(LotId, Guid.NewGuid(), true, true, 10, 5, name));
 
         await _service.CreateAsync(DriverId, Request(), CancellationToken.None);
 

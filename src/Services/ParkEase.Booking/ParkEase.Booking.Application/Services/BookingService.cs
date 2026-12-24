@@ -109,15 +109,15 @@ public sealed class BookingService : IBookingService
         // its key. The saga's reserve step remains the final authority on availability.
         _creationValidator.Validate(req, spot);
 
+        // Also before the key is reserved: the lot must exist, be approved and be open.
+        var lot = await GetBookableLotAsync(req.LotId, ct);
+
         // Reserve the idempotency key BEFORE creating the booking, so a concurrent
         // duplicate submit hits the "already being processed" branch above.
         await _cache.SetStringAsync(
             cacheKey, "1",
             new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = IdempotencyTtl },
             ct);
-
-        // Best-effort snapshot of the lot name: a lot-service problem must never fail the booking.
-        var lotName = await TryGetLotNameAsync(req.LotId, ct);
 
         var booking = BookingEntity.Create(
             driverId,
@@ -128,7 +128,7 @@ public sealed class BookingService : IBookingService
             req.StartTime,
             req.TotalAmount,
             req.IdempotencyKey,
-            lotName,
+            NullIfEmpty(lot?.Name),
             NullIfEmpty(spot.SpotNumber),
             NullIfEmpty(spot.SpotType),
             NullIfEmpty(vehicle.PlateNumber));
@@ -305,21 +305,33 @@ public sealed class BookingService : IBookingService
         _                       => t.ToString()
     };
 
-    private async Task<string?> TryGetLotNameAsync(Guid lotId, CancellationToken ct)
+    /// <summary>
+    /// The lot, once it is known to accept bookings. A deleted lot is a 404, a closed or unapproved one a 409.
+    /// Returns null when the lot service cannot be reached: an outage must not fail the booking, which then
+    /// goes ahead without the lot check and without a lot name.
+    /// </summary>
+    private async Task<LotDto?> GetBookableLotAsync(Guid lotId, CancellationToken ct)
     {
+        LotDto? lot;
         try
         {
-            var lot = await _lotClient.GetLotAsync(lotId, ct);
-            var name = NullIfEmpty(lot?.Name);
-            if (name is null)
-                _logger.LogWarning("Lot {LotId} returned no name; the booking snapshot will have no lot name.", lotId);
-            return name;
+            lot = await _lotClient.GetLotAsync(lotId, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Could not read the name of lot {LotId}; the booking snapshot will have no lot name.", lotId);
+            _logger.LogWarning(ex,
+                "Could not read lot {LotId}; booking without the open/approved check and without a lot name.", lotId);
             return null;
         }
+
+        if (lot is null)
+            throw new KeyNotFoundException("This parking lot no longer exists.");
+        if (!lot.IsApproved)
+            throw new InvalidOperationException("This parking lot is not available for booking.");
+        if (!lot.IsOpen)
+            throw new InvalidOperationException("This parking lot is closed.");
+
+        return lot;
     }
 
     private static KeyNotFoundException NotFound(Guid bookingId)
