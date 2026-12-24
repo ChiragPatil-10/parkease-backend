@@ -178,7 +178,8 @@ public class PaymentWebhookTests
             _repo,
             _gateway,
             new PaymentSettlementService(_repo, _gateway, _publisher, NullLogger<PaymentSettlementService>.Instance),
-            Secrets.Options());
+            Secrets.Options(),
+            new FakeManagers());
 
         var response = await service.VerifyAsync(new()
         {

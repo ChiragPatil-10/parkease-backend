@@ -39,7 +39,7 @@ public class PaymentVerifyTests
 
         var settlement = new PaymentSettlementService(
             _repo, _gateway, _publisher, NullLogger<PaymentSettlementService>.Instance);
-        _service = new PaymentService(_repo, _gateway, settlement, Secrets.Options());
+        _service = new PaymentService(_repo, _gateway, settlement, Secrets.Options(), new FakeManagers());
     }
 
     private static GatewayPayment Captured(string status = "captured", long paise = 2000, string currency = "INR",

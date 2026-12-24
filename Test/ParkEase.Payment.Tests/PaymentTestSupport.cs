@@ -83,6 +83,15 @@ internal sealed class FakeGateway : IPaymentGatewayClient
     }
 }
 
+internal sealed class FakeManagers : IBookingManagerLookup
+{
+    public Guid?      ManagerId { get; set; }
+    public Exception? Failure   { get; set; }
+
+    public Task<Guid?> GetManagerIdAsync(Guid bookingId, CancellationToken ct = default) =>
+        Failure is null ? Task.FromResult(ManagerId) : Task.FromException<Guid?>(Failure);
+}
+
 internal sealed class RecordingPublisher : IEventPublisher
 {
     public List<object> Messages { get; } = new();

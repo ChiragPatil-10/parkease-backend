@@ -43,6 +43,10 @@ public class PaymentApiTests
     public async Task GatewayFailure_IsReportedAs502() =>
         Assert.That(await StatusFor(new PaymentGatewayException("down")), Is.EqualTo(502));
 
+    [Test]
+    public async Task AServiceThatIsDown_IsReportedAs503() =>
+        Assert.That(await StatusFor(new ParkEase.Payment.Application.Exceptions.ServiceUnavailableException("x", new Exception())), Is.EqualTo(503));
+
     [TestCase(typeof(ArgumentException), 400)]
     [TestCase(typeof(UnauthorizedAccessException), 403)]
     [TestCase(typeof(KeyNotFoundException), 404)]
