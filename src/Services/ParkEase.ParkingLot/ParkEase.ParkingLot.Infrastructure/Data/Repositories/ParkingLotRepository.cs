@@ -103,6 +103,32 @@ public sealed class ParkingLotRepository : IParkingLotRepository
         await _db.SaveChangesAsync(ct);
     }
 
+    private const int MaxModifyAttempts = 5;
+
+    public async Task<ParkingLotEntity?> ModifyAsync(
+        Guid lotId, Action<ParkingLotEntity> change, CancellationToken ct = default)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var lot = await GetByIdAsync(lotId, ct);
+            if (lot is null)
+                return null;
+
+            change(lot);
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+                return lot;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxModifyAttempts)
+            {
+                // Discards our change and takes the values now in the database (or detaches a deleted lot).
+                await _db.Entry(lot).ReloadAsync(ct);
+            }
+        }
+    }
+
     public async Task DeleteAsync(ParkingLotEntity lot, CancellationToken ct = default)
     {
         _db.ParkingLots.Remove(lot);

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.Json;
 using ParkEase.ParkingLot.Application.DTOs;
@@ -41,6 +42,8 @@ public sealed class ExceptionHandlingMiddleware
 
         var (statusCode, message) = ex switch
         {
+            DbUpdateConcurrencyException _ => (HttpStatusCode.Conflict,
+                                              "The lot was modified concurrently. Please retry."),
             InvalidOperationException   e => (HttpStatusCode.Conflict,            e.Message),
             UnauthorizedAccessException e => (HttpStatusCode.Unauthorized,         e.Message),
             ArgumentException           e => (HttpStatusCode.BadRequest,           e.Message),
