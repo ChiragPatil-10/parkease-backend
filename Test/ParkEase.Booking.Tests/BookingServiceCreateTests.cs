@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ParkEase.Booking.Application.DTOs;
+using ParkEase.Booking.Application.Exceptions;
 using ParkEase.Booking.Application.Interfaces;
 using ParkEase.Booking.Application.Mappings;
 using ParkEase.Booking.Application.Sagas;
@@ -126,22 +127,16 @@ public class BookingServiceCreateTests
     }
 
     [Test]
-    public async Task Create_WhenLotLookupThrows_StillCreatesBooking_WithNullLotName()
+    public void Create_WhenTheLotCannotBeChecked_IsRefused_AndNothingIsCreated()
     {
-        CaptureAdded();
         _lots.Setup(l => l.GetLotAsync(LotId, It.IsAny<CancellationToken>()))
              .ThrowsAsync(new InvalidOperationException("lot service down"));
 
-        var (response, _) = await _service.CreateAsync(DriverId, Request(), CancellationToken.None);
+        var ex = Assert.ThrowsAsync<ServiceUnavailableException>(
+            () => _service.CreateAsync(DriverId, Request(), CancellationToken.None))!;
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(Captured, Is.Not.Null);
-            Assert.That(Captured!.LotName, Is.Null);
-            Assert.That(Captured.SpotNumber, Is.EqualTo("A2"));
-            Assert.That(response.LotName, Is.Null);
-        });
-        _saga.Verify(s => s.SendAsync(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.That(ex.Message, Is.EqualTo(BookingService.LotUnknownMessage));
+        AssertNothingCreated();
     }
 
     [Test]
