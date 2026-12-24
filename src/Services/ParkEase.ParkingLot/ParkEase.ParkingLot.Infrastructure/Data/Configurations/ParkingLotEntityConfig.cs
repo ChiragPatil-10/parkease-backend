@@ -100,7 +100,9 @@ public sealed class ParkingLotEntityConfig : IEntityTypeConfiguration<ParkingLot
                .HasColumnName("manager_id")
                .IsRequired();
 
-        // RowVersion removed — xid type causes insert issues with EF Core + Npgsql
+        // Optimistic concurrency: PostgreSQL's xmin system column, as in Spot, Vehicle and Booking.
+        // It needs no column of its own and no migration.
+        builder.UseXminAsConcurrencyToken();
 
         builder.Property(p => p.CreatedAt)
                .HasColumnName("created_at")

@@ -118,13 +118,13 @@ public sealed class ParkingLotService : IParkingLotService
                 req.Address, latitude, longitude);
         }
 
-        lot.Update(
+        // Bookings change AvailableSpots at any moment, so the edit is applied to the latest row.
+        lot = await ModifyOrThrowAsync(lotId, l => l.Update(
             req.Name, req.Address, req.City,
             latitude, longitude,
             req.TotalSpots, req.MinPricePerHour, req.MaxPricePerHour,
-            req.OpenTime, req.CloseTime, req.Description);
+            req.OpenTime, req.CloseTime, req.Description), ct);
 
-        await _repo.UpdateAsync(lot, ct);
         await InvalidateAvailabilityCacheAsync(lotId);
 
         return _mapper.Map<LotResponse>(lot);
@@ -150,8 +150,7 @@ public sealed class ParkingLotService : IParkingLotService
         var lot = await GetOrThrowAsync(lotId, ct);
         EnsureOwnership(lot, managerId);
 
-        lot.ToggleOpen();
-        await _repo.UpdateAsync(lot, ct);
+        lot = await ModifyOrThrowAsync(lotId, l => l.ToggleOpen(), ct);
 
         return _mapper.Map<LotResponse>(lot);
     }
@@ -297,9 +296,7 @@ public sealed class ParkingLotService : IParkingLotService
 
     public async Task<int> DecrementAvailableAsync(Guid lotId, CancellationToken ct = default)
     {
-        var lot = await GetOrThrowAsync(lotId, ct);
-        lot.DecrementAvailable();
-        await _repo.UpdateAsync(lot, ct);
+        var lot = await ModifyOrThrowAsync(lotId, l => l.DecrementAvailable(), ct);
 
         // ── NEW: publish availability change so Booking saga can react ────
         await _events.PublishAsync(
@@ -317,9 +314,7 @@ public sealed class ParkingLotService : IParkingLotService
 
     public async Task<int> IncrementAvailableAsync(Guid lotId, CancellationToken ct = default)
     {
-        var lot = await GetOrThrowAsync(lotId, ct);
-        lot.IncrementAvailable();
-        await _repo.UpdateAsync(lot, ct);
+        var lot = await ModifyOrThrowAsync(lotId, l => l.IncrementAvailable(), ct);
 
         // ── NEW: publish availability change so Booking saga can react ────
         await _events.PublishAsync(
@@ -340,6 +335,11 @@ public sealed class ParkingLotService : IParkingLotService
     private async Task<Domain.Entities.ParkingLotEntity> GetOrThrowAsync(
         Guid lotId, CancellationToken ct)
         => await _repo.GetByIdAsync(lotId, ct)
+           ?? throw new KeyNotFoundException($"Parking lot '{lotId}' not found.");
+
+    private async Task<Domain.Entities.ParkingLotEntity> ModifyOrThrowAsync(
+        Guid lotId, Action<Domain.Entities.ParkingLotEntity> change, CancellationToken ct)
+        => await _repo.ModifyAsync(lotId, change, ct)
            ?? throw new KeyNotFoundException($"Parking lot '{lotId}' not found.");
 
     private static void EnsureOwnership(
