@@ -49,7 +49,7 @@ public sealed class SpotService : ISpotService
     public async Task<SpotResponse> CreateAsync(
         Guid requesterId, CreateSpotRequest req, string? ipAddress, CancellationToken ct = default)
     {
-        var lot = await ValidateLotAsync(req.LotId, ct);
+        var lot = await ValidateLotAsync(req.LotId, requesterId, ct);
 
         var spot = ParkingSpot.Create(
             req.LotId,
@@ -76,7 +76,7 @@ public sealed class SpotService : ISpotService
     public async Task<IEnumerable<SpotResponse>> BulkCreateAsync(
         Guid requesterId, BulkCreateSpotRequest req, string? ipAddress, CancellationToken ct = default)
     {
-        var lot = await ValidateLotAsync(req.LotId, ct);
+        var lot = await ValidateLotAsync(req.LotId, requesterId, ct);
 
         var spots = req.Spots.Select(item => ParkingSpot.Create(
             req.LotId,
@@ -167,9 +167,13 @@ public sealed class SpotService : ISpotService
         var spot = await GetOrThrowAsync(spotId, ct);
         if (!isAdmin) EnsureOwnership(spot, requesterId);
 
+        var before = Snapshot(spot);
         spot.Update(req.SpotType, req.VehicleType, req.IsEvCharging, req.IsHandicapped, req.PricePerHour, req.Floor);
 
         await _repo.UpdateAsync(spot, ct);
+
+        var log = SpotAuditLog.Create(requesterId, "UPDATE_SPOT", spot.SpotId, before, Snapshot(spot), ipAddress);
+        await _audit.AddAsync(log, ct);
 
         return _mapper.Map<SpotResponse>(spot);
     }
@@ -367,18 +371,24 @@ public sealed class SpotService : ISpotService
     private static void EnsureOwnership(ParkingSpot spot, Guid requesterId)
     {
         if (spot.ManagerId != requesterId)
-            throw new UnauthorizedAccessException("You do not own this parking spot's lot.");
+            throw new UnauthorizedAccessException(NotLotOwnerMessage);
     }
 
+    private const string NotLotOwnerMessage = "You do not own this parking spot's lot.";
+
     /// <summary>
-    /// Validates that the lot exists and is approved.
+    /// Validates that the lot exists, belongs to the requester and is approved.
     /// Returns the LotDto — caller stores ManagerId on the spot (denormalized).
     /// One HTTP call solves both: IsApproved check + ManagerId retrieval.
     /// </summary>
-    private async Task<LotDto> ValidateLotAsync(Guid lotId, CancellationToken ct)
+    private async Task<LotDto> ValidateLotAsync(Guid lotId, Guid requesterId, CancellationToken ct)
     {
         var lot = await _lotClient.GetLotAsync(lotId, ct)
                   ?? throw new KeyNotFoundException("Lot not found.");
+
+        // Only managers reach the create endpoints, so there is no admin exception here.
+        if (lot.ManagerId != requesterId)
+            throw new UnauthorizedAccessException(NotLotOwnerMessage);
 
         if (!lot.IsApproved)
             throw new InvalidOperationException("Cannot add spots to a lot that has not been approved.");
@@ -395,6 +405,7 @@ public sealed class SpotService : ISpotService
             s.ReservedByBookingId,
             s.ReservedAt,
             s.PricePerHour,
+            s.Floor,
             s.SpotType,
             s.VehicleType,
             s.IsEvCharging,
