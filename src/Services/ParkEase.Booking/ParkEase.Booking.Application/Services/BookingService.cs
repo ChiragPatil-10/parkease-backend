@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using ParkEase.Booking.Application.DTOs;
+using ParkEase.Booking.Application.Exceptions;
 using ParkEase.Booking.Application.Interfaces;
 using ParkEase.Booking.Application.Sagas;
 using ParkEase.Booking.Application.Validators;
@@ -95,7 +96,7 @@ public sealed class BookingService : IBookingService
         if (!vehicle.IsActive)
             throw new InvalidOperationException("This vehicle is not active.");
         if (vehicle.DriverId != driverId)
-            throw new UnauthorizedAccessException("You do not own this vehicle.");
+            throw new NotOwnerException("You do not own this vehicle.");
         if (!Enum.TryParse<VehicleType>(vehicle.VehicleType, out var vehicleType))
             throw new InvalidOperationException($"Unrecognized vehicle type '{vehicle.VehicleType}'.");
 

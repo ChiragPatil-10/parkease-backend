@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using ParkEase.ParkingLot.Application.DTOs;
+using ParkEase.ParkingLot.Application.Exceptions;
 using ParkEase.ParkingLot.Application.Interfaces;
 using ParkEase.ParkingLot.Domain.Events;
 using ParkEase.ParkingLot.Domain.Interfaces;
@@ -346,7 +347,7 @@ public sealed class ParkingLotService : IParkingLotService
         Domain.Entities.ParkingLotEntity lot, Guid requesterId)
     {
         if (lot.ManagerId != requesterId)
-            throw new UnauthorizedAccessException("You do not own this parking lot.");
+            throw new NotOwnerException("You do not own this parking lot.");
     }
 
     /// <summary>

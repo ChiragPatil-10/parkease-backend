@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ParkEase.Vehicle.Application.DTOs;
+using ParkEase.Vehicle.Application.Exceptions;
 
 namespace ParkEase.Vehicle.API.Middleware;
 
@@ -45,6 +46,7 @@ public sealed class ExceptionHandlingMiddleware
         {
             DbUpdateConcurrencyException    _  => (HttpStatusCode.Conflict,           "Vehicle was modified concurrently — please retry."),
             InvalidOperationException       e  => (HttpStatusCode.Conflict,           e.Message),
+            NotOwnerException               e  => (HttpStatusCode.Forbidden,          e.Message),
             UnauthorizedAccessException     e  => (HttpStatusCode.Unauthorized,       e.Message),
             ArgumentException               e  => (HttpStatusCode.BadRequest,         e.Message),
             KeyNotFoundException            e  => (HttpStatusCode.NotFound,           e.Message),
