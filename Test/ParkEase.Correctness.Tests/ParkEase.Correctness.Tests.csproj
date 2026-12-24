@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="Moq" Version="4.20.69" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit.Analyzers" Version="3.9.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Publishers / consumers of cross-service events -->
+    <ProjectReference Include="..\..\src\Services\ParkEase.Auth\ParkEase.Auth.Infrastructure\ParkEase.Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.Booking\ParkEase.Booking.Infrastructure\ParkEase.Booking.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.Notification\ParkEase.Notification.Infrastructure\ParkEase.Notification.Infrastructure.csproj" Aliases="NotificationInfra" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.Payment\ParkEase.Payment.Infrastructure\ParkEase.Payment.Infrastructure.csproj" Aliases="PaymentInfra" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.ParkingLot\ParkEase.ParkingLot.Domain\ParkEase.ParkingLot.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.Vehicle\ParkEase.Vehicle.Domain\ParkEase.Vehicle.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.Auth\ParkEase.Auth.API\ParkEase.Auth.API.csproj" />
+    <!-- Gateway 429 response shape (project reference only; no new packages) -->
+    <ProjectReference Include="..\..\src\Services\ParkEase.Gateway\ParkEase.Gateway.API\ParkEase.Gateway.API.csproj" />
+    <!-- Lot availability counter -->
+    <ProjectReference Include="..\..\src\Services\ParkEase.Spot\ParkEase.Spot.Application\ParkEase.Spot.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+</Project>
