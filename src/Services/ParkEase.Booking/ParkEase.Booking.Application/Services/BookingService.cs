@@ -139,7 +139,7 @@ public sealed class BookingService : IBookingService
             req.StartTime,
             req.TotalAmount,
             req.IdempotencyKey,
-            NullIfEmpty(lot?.Name),
+            NullIfEmpty(lot.Name),
             NullIfEmpty(spot.SpotNumber),
             NullIfEmpty(spot.SpotType),
             NullIfEmpty(vehicle.PlateNumber));
@@ -349,6 +349,9 @@ public sealed class BookingService : IBookingService
         }
     }
 
+    public const string LotUnknownMessage =
+        "We couldn't check this parking lot right now. Nothing was booked or charged. Please try again in a moment.";
+
     private static string? NullIfEmpty(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value;
 
@@ -362,10 +365,10 @@ public sealed class BookingService : IBookingService
 
     /// <summary>
     /// The lot, once it is known to accept bookings. A deleted lot is a 404, a closed or unapproved one a 409.
-    /// Returns null when the lot service cannot be reached: an outage must not fail the booking, which then
-    /// goes ahead without the lot check and without a lot name.
+    /// When the lot service cannot be reached the booking is refused (503): the driver can try again in a moment,
+    /// but a paid booking for a closed lot is much harder to put right.
     /// </summary>
-    private async Task<LotDto?> GetBookableLotAsync(Guid lotId, CancellationToken ct)
+    private async Task<LotDto> GetBookableLotAsync(Guid lotId, CancellationToken ct)
     {
         LotDto? lot;
         try
@@ -374,9 +377,8 @@ public sealed class BookingService : IBookingService
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            _logger.LogWarning(ex,
-                "Could not read lot {LotId}; booking without the open/approved check and without a lot name.", lotId);
-            return null;
+            _logger.LogWarning(ex, "Could not read lot {LotId}; the booking is refused.", lotId);
+            throw new ServiceUnavailableException(LotUnknownMessage, ex);
         }
 
         if (lot is null)
