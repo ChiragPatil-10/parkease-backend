@@ -259,7 +259,7 @@ public class AdminListTests
             new AutoMapper.MapperConfiguration(
                 c => c.AddMaps(typeof(Application.Mappings.ParkingLotProfile).Assembly),
                 NullLoggerFactory.Instance).CreateMapper(),
-            resolver, NullLogger<Application.Services.ParkingLotService>.Instance);
+            resolver, _h.Bookings, NullLogger<Application.Services.ParkingLotService>.Instance);
 
     internal static void SetupCall(
         Mock<AuthInternalService.AuthInternalServiceClient> client,

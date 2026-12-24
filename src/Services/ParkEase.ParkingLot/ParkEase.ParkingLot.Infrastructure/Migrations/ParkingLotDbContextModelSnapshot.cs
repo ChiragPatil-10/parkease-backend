@@ -51,6 +51,10 @@ namespace ParkEase.ParkingLot.Infrastructure.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("approved_at");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("archived_at");
+
                     b.Property<int>("AvailableSpots")
                         .HasColumnType("integer")
                         .HasColumnName("available_spots");

@@ -25,5 +25,4 @@ public interface IParkingLotRepository
     /// Returns null when the lot does not exist.
     /// </summary>
     Task<ParkingLotEntity?> ModifyAsync(Guid lotId, Action<ParkingLotEntity> change, CancellationToken ct = default);
-    Task DeleteAsync(ParkingLotEntity lot, CancellationToken ct = default);
 }

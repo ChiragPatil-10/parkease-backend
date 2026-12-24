@@ -15,6 +15,7 @@ public interface IBookingRepository
     Task<IReadOnlyList<BookingEntity>> GetByLotPagedAsync(
         Guid lotId, BookingStatus? status, int page, int pageSize, CancellationToken ct = default);
     Task<int> CountActiveByVehicleIdAsync(Guid vehicleId, CancellationToken ct = default);
+    Task<int> CountActiveByLotIdAsync(Guid lotId, CancellationToken ct = default);
     /// <summary>The driver's own booking with this key. Another driver's booking is never returned.</summary>
     Task<BookingEntity?> GetByIdempotencyKeyAsync(Guid driverId, string idempotencyKey, CancellationToken ct = default);
     /// <summary>Bookings still Pending that were created before <paramref name="cutoffUtc"/>, oldest first.</summary>

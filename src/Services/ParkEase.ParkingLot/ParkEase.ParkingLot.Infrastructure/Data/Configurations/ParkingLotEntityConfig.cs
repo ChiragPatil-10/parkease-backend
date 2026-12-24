@@ -51,6 +51,10 @@ public sealed class ParkingLotEntityConfig : IEntityTypeConfiguration<ParkingLot
                .HasColumnName("available_spots")
                .IsRequired();
 
+        builder.Property(p => p.ArchivedAt)
+               .HasColumnName("archived_at");
+        builder.HasQueryFilter(p => p.ArchivedAt == null);
+
         builder.Property(p => p.PlannedSpots)
                .HasColumnName("planned_spots");
 

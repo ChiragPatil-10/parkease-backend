@@ -46,6 +46,7 @@ public sealed class ExceptionHandlingMiddleware
             DbUpdateConcurrencyException _ => (HttpStatusCode.Conflict,
                                               "The lot was modified concurrently. Please retry."),
             InvalidOperationException   e => (HttpStatusCode.Conflict,            e.Message),
+            ServiceUnavailableException e => (HttpStatusCode.ServiceUnavailable,   e.Message),
             NotOwnerException           e => (HttpStatusCode.Forbidden,           e.Message),
             UnauthorizedAccessException e => (HttpStatusCode.Unauthorized,         e.Message),
             ArgumentException           e => (HttpStatusCode.BadRequest,           e.Message),

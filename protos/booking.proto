@@ -15,10 +15,17 @@ service ActiveBookingsService {
   // (HasActiveBookings: false, ActiveBookingCount: 0 for a vehicle with none),
   // matching the existing REST endpoint's behavior exactly.
   rpc CheckActiveBookings (CheckActiveBookingsRequest) returns (ActiveBookingsCheckMessage);
+
+  // The same question for a parking lot, asked by ParkingLot before a lot is deleted.
+  rpc CheckActiveLotBookings (CheckActiveLotBookingsRequest) returns (ActiveBookingsCheckMessage);
 }
 
 message CheckActiveBookingsRequest {
   string vehicle_id = 1; // Guid, string-encoded
+}
+
+message CheckActiveLotBookingsRequest {
+  string lot_id = 1; // Guid, string-encoded
 }
 
 message ActiveBookingsCheckMessage {

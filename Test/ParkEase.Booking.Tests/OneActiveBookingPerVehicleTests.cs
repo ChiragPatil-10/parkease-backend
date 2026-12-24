@@ -55,6 +55,22 @@ public class OneActiveBookingPerVehicleTests
     });
 
     [Test]
+    public Task ALot_CountsItsActiveBookingsOnly() => TempPostgres.RunAsync(async cs =>
+    {
+        var active   = Booking(Guid.NewGuid());
+        var finished = Booking(Guid.NewGuid());
+        typeof(BookingEntity).GetProperty(nameof(BookingEntity.LotId))!.SetValue(finished, active.LotId);
+        finished.Cancel("test");
+        await TryAdd(cs, active);
+        await TryAdd(cs, finished);
+
+        await using var ctx = TempPostgres.Context(cs);
+        var repo = new BookingRepository(ctx);
+        Assert.That(await repo.CountActiveByLotIdAsync(active.LotId), Is.EqualTo(1));
+        Assert.That(await repo.CountActiveByLotIdAsync(Guid.NewGuid()), Is.Zero);
+    });
+
+    [Test]
     public Task AReusedKey_IsStillReportedAsADuplicateKey() => TempPostgres.RunAsync(async cs =>
     {
         Assert.That(await TryAdd(cs, Booking(Guid.NewGuid(), "same-key")), Is.Null);

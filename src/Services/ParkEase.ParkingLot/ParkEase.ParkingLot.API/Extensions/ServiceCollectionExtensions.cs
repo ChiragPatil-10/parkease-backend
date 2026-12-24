@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using ParkEase.Auth.Grpc;
+using ParkEase.Booking.Grpc;
 using ParkEase.ParkingLot.API.GrpcClients;
 using ParkEase.ParkingLot.Application.Interfaces;
 using ParkEase.ParkingLot.Application.Mappings;
@@ -77,6 +78,13 @@ public static class ServiceCollectionExtensions
             o.Address = new Uri(config["AuthService:GrpcBaseUrl"] ?? "http://localhost:6141");
         }).AddInterceptor<InternalKeyClientInterceptor>();
         services.AddScoped<IManagerNameResolver, AuthManagerNameResolver>();
+
+        // ── 5c. Booking gRPC client (active bookings, before a lot is deleted) ─
+        services.AddGrpcClient<ActiveBookingsService.ActiveBookingsServiceClient>(o =>
+        {
+            o.Address = new Uri(config["BookingService:GrpcBaseUrl"] ?? "http://localhost:6199");
+        }).AddInterceptor<InternalKeyClientInterceptor>();
+        services.AddScoped<ILotBookingsClient, LotBookingsClient>();
 
         // ── 6. Application service ────────────────────────────────────────
         services.AddScoped<IParkingLotService, ParkingLotService>();

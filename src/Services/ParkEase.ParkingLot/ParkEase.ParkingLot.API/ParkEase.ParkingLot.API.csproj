@@ -45,6 +45,8 @@
          same file as a client; Auth.API compiles the server side). Used to look up
          manager names for the admin lot lists. -->
     <Protobuf Include="..\..\..\..\protos\auth.proto" GrpcServices="Client" />
+    <!-- Active bookings of a lot, asked before the lot is deleted. -->
+    <Protobuf Include="..\..\..\..\protos\booking.proto" GrpcServices="Client" />
   </ItemGroup>
 
 </Project>

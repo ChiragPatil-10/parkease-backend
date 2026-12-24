@@ -47,6 +47,15 @@ internal sealed class FakeNames : IManagerNameResolver
     }
 }
 
+internal sealed class FakeBookings : ILotBookingsClient
+{
+    public int Active { get; set; }
+    public Exception? Failure { get; set; }
+
+    public Task<int> CountActiveAsync(Guid lotId, CancellationToken ct = default) =>
+        Failure is null ? Task.FromResult(Active) : Task.FromException<int>(Failure);
+}
+
 /// <summary>The real service over the real repository on an EF in-memory database.</summary>
 internal sealed class Harness : IDisposable
 {
@@ -54,6 +63,7 @@ internal sealed class Harness : IDisposable
     public ParkingLotRepository Repo { get; }
     public RecordingEvents Events { get; } = new();
     public FakeNames Names { get; } = new();
+    public FakeBookings Bookings { get; } = new();
     public FakeGeocoder Geocoder { get; } = new();
     public ParkingLotService Service { get; }
 
@@ -67,7 +77,7 @@ internal sealed class Harness : IDisposable
             NullLoggerFactory.Instance).CreateMapper();
 
         Service = new ParkingLotService(
-            Repo, Geocoder, Mock.Of<IDistributedCache>(), Events, mapper, Names,
+            Repo, Geocoder, Mock.Of<IDistributedCache>(), Events, mapper, Names, Bookings,
             NullLogger<ParkingLotService>.Instance);
     }
 
