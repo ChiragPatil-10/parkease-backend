@@ -22,6 +22,9 @@ public sealed class BookingRulesOptions
     /// </summary>
     public int PaymentTimeoutMinutes { get; set; } = 15;
 
+    /// <summary>How often confirmed bookings are checked for drivers who never arrived. 0 or less turns this off.</summary>
+    public int NoShowSweepIntervalSeconds { get; set; } = 60;
+
     /// <summary>How often the sweeper looks for unpaid bookings that have timed out.</summary>
     public int PaymentSweepIntervalSeconds { get; set; } = 60;
 }

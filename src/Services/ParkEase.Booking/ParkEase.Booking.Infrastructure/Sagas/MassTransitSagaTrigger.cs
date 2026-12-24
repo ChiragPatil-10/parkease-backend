@@ -28,4 +28,7 @@ public sealed class MassTransitSagaTrigger : ISagaTrigger
 
     public Task SendAsync(CancelBookingCommand command, CancellationToken ct = default)
         => _publishEndpoint.Publish(command, ct);
+
+    public Task SendAsync(MarkNoShowCommand command, CancellationToken ct = default)
+        => _publishEndpoint.Publish(command, ct);
 }

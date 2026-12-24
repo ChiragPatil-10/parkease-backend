@@ -142,7 +142,9 @@ public sealed class BookingService : IBookingService
             NullIfEmpty(lot.Name),
             NullIfEmpty(spot.SpotNumber),
             NullIfEmpty(spot.SpotType),
-            NullIfEmpty(vehicle.PlateNumber));
+            NullIfEmpty(vehicle.PlateNumber),
+            // The validator made sure the amount is the hourly price times a whole number of hours.
+            (int)(req.TotalAmount / spot.PricePerHour));
 
         try
         {
@@ -305,6 +307,11 @@ public sealed class BookingService : IBookingService
         // cancel would refund time already used. They should check out instead.
         if (booking.Status == BookingStatus.CheckedIn)
             throw new InvalidOperationException("Cannot cancel after check-in.");
+
+        // After the paid hours the booking is a no-show, which is not refunded. Without this check a driver could
+        // still get everything back in the moment before the sweeper runs.
+        if (booking.Status == BookingStatus.Confirmed && booking.PaidTimeHasEnded(DateTime.UtcNow))
+            throw new InvalidOperationException("The paid time for this booking has ended, so it can no longer be cancelled.");
 
         // The entity requires a text. An empty one would only fail later, in the saga, after the driver got a 200.
         reason = string.IsNullOrWhiteSpace(reason) ? "Cancelled by the driver." : reason.Trim();

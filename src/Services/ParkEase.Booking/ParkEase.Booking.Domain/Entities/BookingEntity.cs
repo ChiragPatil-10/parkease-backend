@@ -18,6 +18,8 @@ public sealed class BookingEntity
     public VehicleType   VehicleType    { get; private set; }
     public DateTime      StartTime      { get; private set; }
     public DateTime?     EndTime        { get; private set; }
+    /// <summary>UTC end of the hours that were paid for. Null for bookings made before this was stored.</summary>
+    public DateTime?     PaidUntil      { get; private set; }
     public decimal       TotalAmount    { get; private set; }
     public BookingStatus Status         { get; private set; }
     public string        IdempotencyKey { get; private set; } = string.Empty;
@@ -48,7 +50,8 @@ public sealed class BookingEntity
         string?     lotName     = null,
         string?     spotNumber  = null,
         string?     spotType    = null,
-        string?     plateNumber = null)
+        string?     plateNumber = null,
+        int?        hours       = null)
     {
         if (driverId == Guid.Empty)
             throw new ArgumentException("DriverId is required.");
@@ -63,7 +66,8 @@ public sealed class BookingEntity
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             throw new ArgumentException("IdempotencyKey is required.");
 
-        var now = DateTime.UtcNow;
+        var now   = DateTime.UtcNow;
+        var start = ToUtc(startTime);
         return new BookingEntity
         {
             BookingId      = Guid.NewGuid(),
@@ -72,7 +76,8 @@ public sealed class BookingEntity
             SpotId         = spotId,
             VehicleId      = vehicleId,
             VehicleType    = vehicleType,
-            StartTime      = startTime,
+            StartTime      = start,
+            PaidUntil      = hours is null ? null : start.AddHours(hours.Value),
             TotalAmount    = totalAmount,
             Status         = BookingStatus.Pending,
             IdempotencyKey = idempotencyKey.Trim(),
@@ -114,7 +119,17 @@ public sealed class BookingEntity
     {
         if (Status != BookingStatus.Confirmed)
             throw new InvalidOperationException($"Cannot check in a booking in status '{Status}'.");
+        if (PaidTimeHasEnded(DateTime.UtcNow))
+            throw new InvalidOperationException("The paid time for this booking has ended, so you can no longer check in.");
     }
+
+    /// <summary>True once the paid hours are over. Always false for an older booking without a stored end.</summary>
+    public bool PaidTimeHasEnded(DateTime nowUtc) => PaidUntil is { } end && ToUtc(end) <= nowUtc;
+
+    // Every timestamp in this system is UTC. The database returns them without a kind.
+    private static DateTime ToUtc(DateTime value) => value.Kind == DateTimeKind.Local
+        ? value.ToUniversalTime()
+        : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     /// <summary>Driver checked out — called when the saga reaches Completed.</summary>
     public void Complete(decimal finalAmount)

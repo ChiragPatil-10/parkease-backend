@@ -172,6 +172,65 @@ public class BookingSagaSpotReleaseTests
         Assert.That(await Saga.Exists(_booking.BookingId, x => x.PaymentPending, TimeSpan.FromSeconds(10)), Is.Not.Null);
     }
 
+    // ── No-show (PD-09) ──────────────────────────────────────────────────────
+
+    private async Task GetToConfirmed()
+    {
+        await GetToPaymentPending();
+        await _harness.Bus.Publish(new PaymentPaidEvent(_booking.BookingId, "pay_test"));
+        Assert.That(await Saga.Exists(_booking.BookingId, x => x.Confirmed, TimeSpan.FromSeconds(10)), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task NoShow_EndsTheBooking_FreesTheSpot_AndTellsTheDriver_WithoutACancellation()
+    {
+        await GetToConfirmed();
+
+        await _harness.Bus.Publish(new MarkNoShowCommand(_booking.BookingId));
+
+        Assert.That(await Saga.NotExists(_booking.BookingId, TimeSpan.FromSeconds(10)), Is.Null, "saga should finish");
+        Assert.Multiple(() =>
+        {
+            Assert.That(_booking.Status, Is.EqualTo(BookingStatus.NoShow));
+            Assert.That(_spot.Reserved, Is.False);
+            Assert.That(_harness.Published.Select<BookingNoShowEvent>().Count(), Is.EqualTo(1));
+            Assert.That(_harness.Published.Select<BookingCancelledEvent>().Any(), Is.False, "a cancellation would refund the payment");
+        });
+    }
+
+    [Test]
+    public async Task NoShow_ForADriverWhoJustCheckedIn_ChangesNothing()
+    {
+        await GetToConfirmed();
+        _booking.CheckIn();
+
+        await _harness.Bus.Publish(new MarkNoShowCommand(_booking.BookingId));
+        Assert.That(await Saga.Consumed.Any<MarkNoShowCommand>(), Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_booking.Status, Is.EqualTo(BookingStatus.CheckedIn));
+            Assert.That(_spot.Reserved, Is.True);
+        });
+        // The check-out must still work afterwards.
+        await _harness.Bus.Publish(new CheckOutBookingCommand(_booking.BookingId, 20m));
+        await WaitUntil(() => _booking.Status == BookingStatus.Completed);
+        Assert.That(_booking.Status, Is.EqualTo(BookingStatus.Completed));
+    }
+
+    [Test]
+    public async Task NoShow_WithoutASaga_StillEndsTheBookingAndFreesTheSpot()
+    {
+        _booking.Confirm();
+        _spot.Reserved = true;
+        _spot.Holder   = _booking.BookingId;
+
+        await _harness.Bus.Publish(new MarkNoShowCommand(_booking.BookingId));
+        await WaitUntil(() => !_spot.Reserved);
+
+        Assert.That((_booking.Status, _spot.Reserved), Is.EqualTo((BookingStatus.NoShow, false)));
+    }
+
     private void AgeBooking() =>
         typeof(BookingEntity).GetProperty(nameof(BookingEntity.CreatedAt))!.SetValue(_booking, DateTime.UtcNow.AddMinutes(-5));
 

@@ -21,4 +21,6 @@ public sealed record BookingResponse(
     string?   SpotType    = null,
     string?   PlateNumber = null,
     // CancellationReason enum name, only when Status is Cancelled; otherwise null.
-    string?   CancelReason = null);
+    string?   CancelReason = null,
+    // End of the paid hours. A booking not checked in by then becomes a NoShow. Null for older bookings.
+    DateTime? PaidUntil    = null);

@@ -52,7 +52,7 @@ public static class EmailTemplates
             [BookingNoShow] = (
                 "Missed Reservation",
                 Wrap("You missed your reserved slot",
-                     "You missed your reserved slot for booking <strong>{BookingId}</strong>. The spot has been released.")),
+                     "You missed your reserved slot for booking <strong>{BookingId}</strong>. The paid time is over, so the spot has been released. Missed bookings are not refunded.")),
 
             [PaymentCaptured] = (
                 "Payment Receipt — ParkEase",

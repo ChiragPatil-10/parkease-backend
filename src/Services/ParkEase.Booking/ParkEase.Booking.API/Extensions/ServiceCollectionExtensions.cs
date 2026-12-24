@@ -140,6 +140,9 @@ public static class ServiceCollectionExtensions
         // Registered after MassTransit so the bus is started before the first sweep.
         services.AddHostedService<PendingBookingSweeper>();
 
+        // Ends paid bookings whose driver never arrived, once the paid hours are over.
+        services.AddHostedService<NoShowSweeper>();
+
         // ── 8. FluentValidation ────────────────────────────────────────────────
         services.AddFluentValidationAutoValidation();
         services.AddValidatorsFromAssemblyContaining<CreateBookingRequestValidator>();

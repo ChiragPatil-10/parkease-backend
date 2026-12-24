@@ -67,6 +67,16 @@ public sealed class BookingRepository : IBookingRepository
                     .Take(take)
                     .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<BookingEntity>> GetMissedAsync(
+        DateTime nowUtc, DateTime unknownEndCutoffUtc, int take, CancellationToken ct = default)
+        => await _db.Bookings
+                    .AsNoTracking()
+                    .Where(b => b.Status == BookingStatus.Confirmed &&
+                                (b.PaidUntil != null ? b.PaidUntil <= nowUtc : b.StartTime <= unknownEndCutoffUtc))
+                    .OrderBy(b => b.StartTime)
+                    .Take(take)
+                    .ToListAsync(ct);
+
     public async Task AddAsync(BookingEntity booking, CancellationToken ct = default)
     {
         // One active booking per vehicle. The lock makes a second request for the same vehicle wait until this

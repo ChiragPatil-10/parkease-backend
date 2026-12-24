@@ -19,6 +19,9 @@ public sealed record CheckOutBookingCommand(Guid BookingId, decimal FinalAmount)
 // Code is optional so messages already queued (without it) still deserialize; null is treated as Other.
 public sealed record CancelBookingCommand(Guid BookingId, string Reason, CancellationReason? Code = null);
 
+/// <summary>The driver never checked in and the paid hours are over. Ends the booking without a refund.</summary>
+public sealed record MarkNoShowCommand(Guid BookingId);
+
 // ── Events (published internally by the saga / downstream HTTP-client steps) ─
 
 public sealed record SpotReservedEvent(Guid BookingId, Guid SpotId, Guid LotId);

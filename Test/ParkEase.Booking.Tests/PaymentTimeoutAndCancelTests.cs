@@ -72,6 +72,18 @@ public class PaymentTimeoutAndCancelTests
             It.Is<CancelBookingCommand>(c => c.BookingId == b.BookingId && c.Code == CancellationReason.DriverCancelled), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Test]
+    public void Cancel_AfterThePaidTime_IsRefused_SoANoShowIsNotRefunded()
+    {
+        var b = BookingEntity.Create(DriverId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            VehicleType.FourWheeler, DateTime.UtcNow.AddHours(-3), 20m, "k-ended", hours: 2);
+        b.Confirm();
+        Returns(b);
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => _service.CancelAsync(b.BookingId, DriverId, "late"));
+        _saga.VerifyNoOtherCalls();
+    }
+
     [TestCase(null, "Cancelled by the driver.")]
     [TestCase("  ", "Cancelled by the driver.")]
     [TestCase(" Plans changed ", "Plans changed")]

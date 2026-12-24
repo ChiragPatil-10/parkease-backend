@@ -62,6 +62,10 @@ namespace ParkEase.Booking.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("lot_name");
 
+                    b.Property<DateTime?>("PaidUntil")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("paid_until");
+
                     b.Property<string>("PlateNumber")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
