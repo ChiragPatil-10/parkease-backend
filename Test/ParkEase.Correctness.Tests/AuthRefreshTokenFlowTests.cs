@@ -1,0 +1,117 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Moq;
+using ParkEase.Auth.Application.DTOs;
+using ParkEase.Auth.Application.Interface;
+using ParkEase.Auth.Application.Services;
+using ParkEase.Auth.Domain.Entities;
+using ParkEase.Auth.Domain.Enums;
+using ParkEase.Auth.Domain.Interface;
+using ParkEase.Auth.Infrastructure.Data;
+using ParkEase.Auth.Infrastructure.Data.Repositories;
+using ParkEase.Auth.Infrastructure.Options;
+using ParkEase.Auth.Infrastructure.Services;
+
+namespace ParkEase.Correctness.Tests;
+
+/// <summary>
+/// Real AuthService + TokenService + RefreshTokenRepository over an in-memory
+/// database, so the hashing done on create and on lookup is exercised end to end.
+/// </summary>
+[TestFixture]
+public class AuthRefreshTokenFlowTests
+{
+    private const string Email    = "flow.driver@example.com";
+    private const string Password = "Driver@123";
+
+    private AuthDbContext _db  = null!;
+    private AuthService   _svc = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _db = new AuthDbContext(new DbContextOptionsBuilder<AuthDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+
+        var hasher = new PasswordHasher();
+        var users  = new UserRepository(_db);
+        await users.AddAsync(User.Create("Flow Driver", Email, hasher.Hash(Password), UserRole.Driver));
+
+        _svc = new AuthService(
+            users,
+            new RefreshTokenRepository(_db),
+            Mock.Of<IManagerApplicationRepository>(),
+            hasher,
+            new TokenService(Options.Create(new JwtOptions { Secret = new string('k', 48) })),
+            Mock.Of<IGoogleOAuthService>(),
+            Mock.Of<IEventPublisher>());
+    }
+
+    [TearDown]
+    public void TearDown() => _db.Dispose();
+
+    private Task<AuthResponse> Login() => _svc.LoginAsync(new LoginRequest(Email, Password));
+
+    [Test]
+    public async Task Refresh_WithTheTokenFromLogin_ReturnsNewTokens()
+    {
+        var login = await Login();
+
+        var refreshed = await _svc.RefreshTokenAsync(login.RefreshToken!);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refreshed.AccessToken, Is.Not.Empty);
+            Assert.That(refreshed.RefreshToken, Is.Not.Null.And.Not.EqualTo(login.RefreshToken));
+        });
+    }
+
+    [Test]
+    public async Task Refresh_RotatesTheToken_SoTheOldOneCannotBeReused()
+    {
+        var login = await Login();
+        await _svc.RefreshTokenAsync(login.RefreshToken!);
+
+        Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => _svc.RefreshTokenAsync(login.RefreshToken!));
+    }
+
+    [Test]
+    public async Task Logout_WithTheTokenFromLogin_RevokesIt()
+    {
+        var login = await Login();
+
+        await _svc.LogoutAsync(login.RefreshToken!);
+
+        Assert.That(await _db.RefreshTokens.CountAsync(t => t.IsRevoked), Is.EqualTo(1),
+            "logout must find and revoke the stored token");
+        Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => _svc.RefreshTokenAsync(login.RefreshToken!));
+    }
+
+    [Test]
+    public async Task LoginRefreshLogout_WithTheSameChainOfTokens()
+    {
+        var login     = await Login();
+        var refreshed = await _svc.RefreshTokenAsync(login.RefreshToken!);
+
+        await _svc.LogoutAsync(refreshed.RefreshToken!);
+
+        Assert.Multiple(() =>
+        {
+            // Both tokens in the chain are now revoked: the rotated one by refresh, the new one by logout.
+            Assert.That(_db.RefreshTokens.Count(t => t.IsRevoked), Is.EqualTo(2));
+            Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => _svc.RefreshTokenAsync(refreshed.RefreshToken!));
+        });
+    }
+
+    [Test]
+    public async Task Refresh_WithAnUnknownToken_IsRejected()
+    {
+        await Login();
+
+        Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => _svc.RefreshTokenAsync("not-a-real-refresh-token"));
+    }
+}
