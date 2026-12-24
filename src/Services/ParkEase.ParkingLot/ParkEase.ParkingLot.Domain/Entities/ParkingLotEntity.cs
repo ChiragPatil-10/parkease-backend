@@ -53,6 +53,7 @@ public class ParkingLotEntity
         if (totalSpots <= 0)                         throw new ArgumentException("Total spots must be > 0.");
         if (minPricePerHour <= 0)                    throw new ArgumentException("Min price must be greater than 0.");
         if (maxPricePerHour < minPricePerHour)       throw new ArgumentException("Max price must be >= min price.");
+        if (openTime == closeTime)                   throw new ArgumentException(SameTimesMessage);
         if (managerId == Guid.Empty)                 throw new ArgumentException("Manager ID is required.");
 
         var now = DateTime.UtcNow;
@@ -99,6 +100,7 @@ public class ParkingLotEntity
         if (totalSpots <= 0)                         throw new ArgumentException("Total spots must be > 0.");
         if (minPricePerHour <= 0)                    throw new ArgumentException("Min price must be greater than 0.");
         if (maxPricePerHour < minPricePerHour)       throw new ArgumentException("Max price must be >= min price.");
+        if (openTime == closeTime)                   throw new ArgumentException(SameTimesMessage);
 
         var diff = totalSpots - TotalSpots;
 
@@ -129,6 +131,8 @@ public class ParkingLotEntity
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public const string SameTimesMessage =
+        "Closing time must differ from opening time. For a lot that never closes, use 00:00 to 23:59.";
     public const string NotPendingMessage = "Lot is not pending approval.";
     public const int    MaxFeedbackLength = 500;
 

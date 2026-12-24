@@ -27,8 +27,11 @@ internal sealed class RecordingEvents : IEventPublisher
 
 internal sealed class FakeGeocoder : INominatimService
 {
+    /// <summary>False: the map service knows no such address.</summary>
+    public bool Finds { get; set; } = true;
+
     public Task<GeocodeResult?> GeocodeAsync(string address, CancellationToken ct = default)
-        => Task.FromResult<GeocodeResult?>(new GeocodeResult(12.97, 77.59, address));
+        => Task.FromResult(Finds ? new GeocodeResult(12.97, 77.59, address) : null);
 }
 
 internal sealed class FakeNames : IManagerNameResolver
@@ -51,6 +54,7 @@ internal sealed class Harness : IDisposable
     public ParkingLotRepository Repo { get; }
     public RecordingEvents Events { get; } = new();
     public FakeNames Names { get; } = new();
+    public FakeGeocoder Geocoder { get; } = new();
     public ParkingLotService Service { get; }
 
     public Harness()
@@ -63,7 +67,7 @@ internal sealed class Harness : IDisposable
             NullLoggerFactory.Instance).CreateMapper();
 
         Service = new ParkingLotService(
-            Repo, new FakeGeocoder(), Mock.Of<IDistributedCache>(), Events, mapper, Names,
+            Repo, Geocoder, Mock.Of<IDistributedCache>(), Events, mapper, Names,
             NullLogger<ParkingLotService>.Instance);
     }
 

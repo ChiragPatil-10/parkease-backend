@@ -41,6 +41,9 @@ public sealed class ParkingLotService : IParkingLotService
         _logger   = logger;
     }
 
+    public const string AddressNotFoundMessage =
+        "We couldn't find this address on the map. Add more detail, such as the street, city and country.";
+
     // ── CRUD ──────────────────────────────────────────────────────────────
 
     public async Task<LotResponse> CreateAsync(
@@ -50,9 +53,7 @@ public sealed class ParkingLotService : IParkingLotService
         var geo = await _geocoder.GeocodeAsync(req.Address, ct);
 
         if (geo is null)
-            throw new InvalidOperationException(
-                $"Could not resolve coordinates for address: '{req.Address}'. " +
-                "Please provide a more specific address (include city and country).");
+            throw new ArgumentException(AddressNotFoundMessage); // 400: the address is the problem, not a conflict
 
         _logger.LogInformation(
             "Address '{Address}' resolved to ({Lat}, {Lng})",
@@ -107,8 +108,7 @@ public sealed class ParkingLotService : IParkingLotService
         {
             var geo = await _geocoder.GeocodeAsync(req.Address, ct);
             if (geo is null)
-                throw new InvalidOperationException(
-                    $"Could not resolve coordinates for updated address: '{req.Address}'.");
+                throw new ArgumentException(AddressNotFoundMessage);
 
             latitude  = geo.Latitude;
             longitude = geo.Longitude;

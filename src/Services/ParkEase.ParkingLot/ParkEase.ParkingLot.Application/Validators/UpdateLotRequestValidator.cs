@@ -1,5 +1,6 @@
 using FluentValidation;
 using ParkEase.ParkingLot.Application.DTOs;
+using ParkEase.ParkingLot.Domain.Entities;
 
 namespace ParkEase.ParkingLot.Application.Validators;
 
@@ -29,6 +30,11 @@ public sealed class UpdateLotRequestValidator : AbstractValidator<UpdateLotReque
         RuleFor(x => x.MaxPricePerHour)
             .GreaterThanOrEqualTo(x => x.MinPricePerHour)
             .WithMessage("Max price must be >= min price.");
+
+        // A closing time before the opening time is an overnight lot, for example 18:00 to 06:00.
+        RuleFor(x => x.CloseTime)
+            .NotEqual(x => x.OpenTime)
+            .WithMessage(ParkingLotEntity.SameTimesMessage);
 
         RuleFor(x => x.Description)
             .MaximumLength(1000).WithMessage("Description must not exceed 1000 characters.")
