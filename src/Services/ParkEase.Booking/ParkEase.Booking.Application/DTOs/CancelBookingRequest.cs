@@ -1,3 +1,4 @@
 namespace ParkEase.Booking.Application.DTOs;
 
-public sealed record CancelBookingRequest(string Reason);
+/// <summary>The reason is optional.</summary>
+public sealed record CancelBookingRequest(string? Reason = null);

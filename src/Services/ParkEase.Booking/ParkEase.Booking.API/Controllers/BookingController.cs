@@ -111,10 +111,11 @@ public sealed class BookingController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(
         Guid id,
-        [FromBody] CancelBookingRequest request,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
+        CancelBookingRequest? request,
         CancellationToken ct)
     {
-        var result = await _service.CancelAsync(id, GetCurrentUserId(), request.Reason, ct);
+        var result = await _service.CancelAsync(id, GetCurrentUserId(), request?.Reason, ct);
         return Ok(ApiResponse<BookingResponse>.Ok(result, "Cancellation in progress."));
     }
 

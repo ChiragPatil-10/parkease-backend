@@ -72,6 +72,20 @@ public class PaymentTimeoutAndCancelTests
             It.Is<CancelBookingCommand>(c => c.BookingId == b.BookingId && c.Code == CancellationReason.DriverCancelled), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [TestCase(null, "Cancelled by the driver.")]
+    [TestCase("  ", "Cancelled by the driver.")]
+    [TestCase(" Plans changed ", "Plans changed")]
+    public async Task Cancel_TheReasonIsOptional_AndNeverReachesTheSagaEmpty(string? reason, string sent)
+    {
+        var b = Booking(BookingStatus.Pending);
+        Returns(b);
+
+        await _service.CancelAsync(b.BookingId, DriverId, reason);
+
+        _saga.Verify(s => s.SendAsync(
+            It.Is<CancelBookingCommand>(c => c.Reason == sent), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Test]
     public void Cancel_AfterCheckIn_Returns409Message_AndSendsNothing()
     {

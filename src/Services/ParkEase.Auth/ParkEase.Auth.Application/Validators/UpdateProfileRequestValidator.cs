@@ -19,7 +19,9 @@ public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProf
 
         RuleFor(x => x.ProfilePicUrl)
             .MaximumLength(500)
-            .Must(uri => Uri.TryCreate(uri, UriKind.Absolute, out _))
+            // Web addresses only: javascript:, data: and file: are absolute URIs too.
+            .Must(uri => Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
+                         && (parsed.Scheme == Uri.UriSchemeHttps || parsed.Scheme == Uri.UriSchemeHttp))
             .When(x => !string.IsNullOrEmpty(x.ProfilePicUrl))   // empty string clears the picture
             .WithMessage("Invalid URL format.");
     }
