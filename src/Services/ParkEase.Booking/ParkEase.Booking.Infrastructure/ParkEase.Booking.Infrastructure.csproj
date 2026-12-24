@@ -1,0 +1,47 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MassTransit" Version="8.2.3" />
+    <PackageReference Include="MassTransit.RabbitMQ" Version="8.2.3" />
+    <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.2.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.2">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="8.0.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.63.0" />
+    <PackageReference Include="Grpc.Net.ClientFactory" Version="2.63.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.27.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.63.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ParkEase.Booking.Domain\ParkEase.Booking.Domain.csproj" />
+    <ProjectReference Include="..\ParkEase.Booking.Application\ParkEase.Booking.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Compiled as the CLIENT side of the contract. Spot.API compiles its own
+         independent copy of this same file as the server side — see
+         protos/spot.proto's header comment. Only Spot is converted so far;
+         lot.proto / vehicle.proto are added here in later pairs of this
+         migration, not in this pass. -->
+    <Protobuf Include="..\..\..\..\protos\spot.proto" GrpcServices="Client" />
+    <Protobuf Include="..\..\..\..\protos\lot.proto" GrpcServices="Client" />
+    <Protobuf Include="..\..\..\..\protos\vehicle.proto" GrpcServices="Client" />
+  </ItemGroup>
+
+</Project>

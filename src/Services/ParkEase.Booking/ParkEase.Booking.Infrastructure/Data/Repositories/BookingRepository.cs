@@ -1,0 +1,86 @@
+using Microsoft.EntityFrameworkCore;
+using ParkEase.Booking.Domain.Entities;
+using ParkEase.Booking.Domain.Enums;
+using ParkEase.Booking.Domain.Interfaces;
+
+namespace ParkEase.Booking.Infrastructure.Data.Repositories;
+
+public sealed class BookingRepository : IBookingRepository
+{
+    private readonly BookingDbContext _db;
+
+    public BookingRepository(BookingDbContext db) => _db = db;
+
+    public Task<BookingEntity?> GetByIdAsync(Guid bookingId, CancellationToken ct = default)
+        => _db.Bookings.FirstOrDefaultAsync(b => b.BookingId == bookingId, ct);
+
+    public async Task<IEnumerable<BookingEntity>> GetByDriverIdAsync(Guid driverId, CancellationToken ct = default)
+        => await _db.Bookings
+                    .Where(b => b.DriverId == driverId)
+                    .OrderByDescending(b => b.CreatedAt)
+                    .ToListAsync(ct);
+
+    public async Task<IEnumerable<BookingEntity>> GetByLotIdAsync(Guid lotId, CancellationToken ct = default)
+        => await _db.Bookings
+                    .Where(b => b.LotId == lotId)
+                    .OrderByDescending(b => b.CreatedAt)
+                    .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<BookingEntity>> GetByLotPagedAsync(
+        Guid lotId, BookingStatus? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = _db.Bookings
+                       .AsNoTracking()
+                       .Where(b => b.LotId == lotId && b.Status != BookingStatus.Pending);
+
+        if (status is not null)
+            query = query.Where(b => b.Status == status.Value);
+
+        return await query
+                     .OrderByDescending(b => b.CreatedAt)
+                     .ThenBy(b => b.BookingId)
+                     .Skip((page - 1) * pageSize)
+                     .Take(pageSize)
+                     .ToListAsync(ct);
+    }
+
+    public Task<int> CountActiveByVehicleIdAsync(Guid vehicleId, CancellationToken ct = default)
+        => _db.Bookings.CountAsync(
+            b => b.VehicleId == vehicleId &&
+                 (b.Status == BookingStatus.Pending ||
+                  b.Status == BookingStatus.Confirmed ||
+                  b.Status == BookingStatus.CheckedIn),
+            ct);
+
+    public Task<BookingEntity?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default)
+        => _db.Bookings.FirstOrDefaultAsync(b => b.IdempotencyKey == idempotencyKey, ct);
+
+    public async Task<IReadOnlyList<BookingEntity>> GetPendingCreatedBeforeAsync(
+        DateTime cutoffUtc, int take, CancellationToken ct = default)
+        => await _db.Bookings
+                    .AsNoTracking()
+                    .Where(b => b.Status == BookingStatus.Pending && b.CreatedAt < cutoffUtc)
+                    .OrderBy(b => b.CreatedAt)
+                    .Take(take)
+                    .ToListAsync(ct);
+
+    public async Task AddAsync(BookingEntity booking, CancellationToken ct = default)
+    {
+        await _db.Bookings.AddAsync(booking, ct);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task UpdateAsync(BookingEntity booking, CancellationToken ct = default)
+    {
+        _db.Bookings.Update(booking);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Middleware maps this to HTTP 409
+            throw;
+        }
+    }
+}
