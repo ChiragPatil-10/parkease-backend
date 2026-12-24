@@ -196,6 +196,33 @@ public class AdminServiceTests
 
     // ── Suspend ──────────────────────────────────────────────────────────────
 
+    [TestCase(true, "You can't delete your own account.")]
+    [TestCase(false, "Admin accounts can't be deleted here.")]
+    public void Delete_AnAdmin_Is409_AndNothingIsDeleted(bool self, string message)
+    {
+        var target = Admin();
+        Exists(target);
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _sut.DeleteUserAsync(self ? target.UserId : AdminActor, target.UserId, null));
+
+        Assert.That(ex!.Message, Is.EqualTo(message));
+        Assert.That(_auditRows, Is.Empty);
+        _users.Verify(u => u.DeleteAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Delete_ADriver_StillWorks_AndIsAudited()
+    {
+        var target = Driver();
+        Exists(target);
+
+        await _sut.DeleteUserAsync(AdminActor, target.UserId, null);
+
+        _users.Verify(u => u.DeleteAsync(target, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.That(_auditRows.Single().Action, Is.EqualTo("DELETE_USER"));
+    }
+
     [Test]
     public void Suspend_Self_Is409_CheckedFirst()
     {
