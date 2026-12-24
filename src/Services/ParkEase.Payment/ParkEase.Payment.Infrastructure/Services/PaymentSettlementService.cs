@@ -35,11 +35,12 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
         {
             case PaymentStatus.Created:
                 payment.MarkPaid(paymentId);
-                await _repo.UpdateAsync(payment, ct);
 
-                // Tell the saga first (it confirms the booking), then the audit/notification event.
+                // Tell the saga first (it confirms the booking), then the audit/notification event. Both are
+                // stored by the save below, together with the payment (outbox): all of it, or nothing.
                 await _publisher.PublishAsync(new PaymentPaidEvent(payment.BookingId, paymentId), ct);
                 await _publisher.PublishAsync(ToCapturedEvent(payment), ct);
+                await _repo.UpdateAsync(payment, ct);
 
                 _logger.LogInformation(
                     "[PAYMENT] Payment {PaymentId} for booking {BookingId} captured ({RazorpayPaymentId})",
@@ -49,6 +50,7 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
             case PaymentStatus.Captured when payment.RazorpayPaymentId == paymentId:
                 // Replay. Telling the saga again heals a lost message and is ignored by the saga otherwise.
                 await _publisher.PublishAsync(new PaymentPaidEvent(payment.BookingId, paymentId), ct);
+                await _repo.UpdateAsync(payment, ct); // stores the message
                 return new SettlementOutcome(SettlementResult.AlreadyConfirmed);
 
             case PaymentStatus.Refunded or PaymentStatus.RefundFailed when payment.RazorpayPaymentId == paymentId:
@@ -85,25 +87,16 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
         if (string.IsNullOrWhiteSpace(payment.RazorpayPaymentId))
         {
             payment.MarkRefunded();
-            await _repo.UpdateAsync(payment, ct);
             await PublishRefundedAsync(payment, ct);
+            await _repo.UpdateAsync(payment, ct);
             return true;
         }
 
+        string refundId;
         try
         {
-            var refundId = await _gateway.RefundPaymentAsync(
+            refundId = await _gateway.RefundPaymentAsync(
                 payment.RazorpayPaymentId, payment.AmountInPaise, payment.BookingId, ct);
-
-            payment.MarkRefunded(refundId);
-            await _repo.UpdateAsync(payment, ct);
-
-            _logger.LogInformation(
-                "[PAYMENT] Refunded payment {PaymentId} for booking {BookingId} (refund {RefundId})",
-                payment.PaymentId, payment.BookingId, refundId);
-
-            await PublishRefundedAsync(payment, ct);
-            return true;
         }
         catch (OperationCanceledException)
         {
@@ -129,6 +122,16 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
 
             return false;
         }
+
+        _logger.LogInformation(
+            "[PAYMENT] Refunded payment {PaymentId} for booking {BookingId} (refund {RefundId})",
+            payment.PaymentId, payment.BookingId, refundId);
+
+        // The refund id is in the log above even if this save fails; then the message is tried again.
+        payment.MarkRefunded(refundId);
+        await PublishRefundedAsync(payment, ct);
+        await _repo.UpdateAsync(payment, ct);
+        return true;
     }
 
     private static PaymentCapturedEvent ToCapturedEvent(PaymentEntity payment) =>
