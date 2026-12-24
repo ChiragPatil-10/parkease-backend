@@ -18,7 +18,7 @@ using ParkEase.Payment.Infrastructure.Services;
 namespace ParkEase.Payment.Tests;
 
 /// <summary>
-/// The payment and its "paid" message are saved together or not at all (PD-11, BE-017). Uses the real outbox and
+/// The payment and its "paid" message are saved together or not at all (PD-11, BE-030). Uses the real outbox and
 /// the real repository on a throw-away PostgreSQL database; only RabbitMQ is replaced by the test bus.
 /// </summary>
 [TestFixture]

@@ -19,33 +19,33 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 | BE-001 | Critical | Booking, Spot | A refused check-in still takes the spot and can block another driver who has paid. | Fixed |
 | BE-002 | Critical | ParkingLot | Lots cannot be created on a fresh database. | Fixed |
 | BE-003 | High | Spot | Any manager can add spots to another manager's lot. | Fixed |
-| BE-004 | High | ParkingLot, Booking | A lot with paid bookings can be deleted, and its spots stay bookable. | Partly fixed, rest pending PD-05 |
+| BE-004 | High | ParkingLot, Booking | A lot with paid bookings can be deleted, and its spots stay bookable. | Fixed |
 | BE-005 | High | Booking | A closed or unapproved lot can be booked through the API. | Fixed |
 | BE-006 | High | Gateway | The per-user rate limit is really per IP. | Fixed |
 | BE-007 | High | Auth | A deactivated account can keep getting new tokens. | Fixed |
 | BE-008 | High | Booking | An idempotency key can return another driver's booking. | Fixed |
 | BE-009 | Medium | Booking | Parallel requests with the same idempotency key return 500. | Fixed |
 | BE-010 | Medium | ParkingLot | The available-spot counter drifts when a manager saves the lot while bookings change. | Fixed |
-| BE-011 | Medium | Booking, Payment | A free spot (price 0) can be booked but is always cancelled. | Pending decision PD-01 |
+| BE-011 | Medium | Booking, Payment | A free spot (price 0) can be booked but is always cancelled. | Fixed |
 | BE-012 | Medium | Booking, Spot | Checking in twice returns 500. | Fixed |
 | BE-013 | Medium | Spot, Vehicle, Auth | Duplicates return 500 instead of 409. | Fixed |
-| BE-014 | Medium | Vehicle, Booking | Deleting a vehicle promises to cancel its booking, but does not. | Pending decision PD-02 |
+| BE-014 | Medium | Vehicle, Booking | Deleting a vehicle promises to cancel its booking, but does not. | Fixed |
 | BE-015 | Medium | Auth | Login reveals the account state without a correct password. | Fixed |
-| BE-016 | Medium | Booking | The same vehicle can be booked on two spots at the same time. | Pending decision PD-03 |
+| BE-016 | Medium | Booking | The same vehicle can be booked on two spots at the same time. | Fixed |
 | BE-017 | Medium | Auth | Google sign-in with a bad code returns 500. | Fixed |
 | BE-018 | Medium | Auth | The profile picture URL accepts `javascript:` and other schemes. | Fixed |
-| BE-019 | Medium | Spot, ParkingLot | `totalSpots` is not enforced, and availability starts from the declared total, not real spots. | Pending decision PD-06 |
+| BE-019 | Medium | Spot, ParkingLot | `totalSpots` is not enforced, and availability starts from the declared total, not real spots. | Fixed |
 | BE-020 | Medium | Booking, Spot, Vehicle, ParkingLot, Notification | Packages with known vulnerabilities. | Fixed |
 | BE-021 | Low | Vehicle | `vehicleType` rejects the documented text values. | Fixed |
-| BE-022 | Low | ParkingLot | An address that cannot be found returns 409, the docs say 400. | Pending decision PD-12 |
+| BE-022 | Low | ParkingLot | An address that cannot be found returns 409, the docs say 400. | Fixed |
 | BE-023 | Low | ParkingLot | Nearby and search accept impossible values. | Fixed |
-| BE-024 | Low | ParkingLot | A closing time before the opening time is accepted. | Pending decision PD-04 |
+| BE-024 | Low | ParkingLot | A closing time before the opening time is accepted. | Fixed |
 | BE-025 | Low | Booking | Cancel without a body returns 415 in a different format. | Fixed |
-| BE-026 | Low | Payment | Any manager can read any payment. | Pending decision PD-07 |
+| BE-026 | Low | Payment | Any manager can read any payment. | Fixed |
 | BE-027 | Low | Gateway | A queued or refused payment request uses 2 general tokens. | No change planned |
-| BE-028 | Medium | Auth | An admin can delete their own account or another admin. | Pending decision PD-08 |
-| BE-029 | High | Booking | A confirmed booking whose driver never arrives holds the spot forever. | Pending decision PD-09 |
-| BE-030 | High | Payment, Booking | If RabbitMQ is unavailable when a payment is captured, the paid event is lost. | Pending decision PD-11 |
+| BE-028 | Medium | Auth | An admin can delete their own account or another admin. | Fixed |
+| BE-029 | High | Booking | A confirmed booking whose driver never arrives holds the spot forever. | Fixed |
+| BE-030 | High | Payment, Booking | If RabbitMQ is unavailable when a payment is captured, the paid event is lost. | Fixed |
 | BE-031 | Medium | Auth | Google sign-in does not check that the email is verified. | Fixed |
 | BE-032 | Low | Auth | Manager approval is saved in two steps. | Fixed |
 | BE-033 | Low | Spot | Editing a spot, including its price, leaves no audit row. | Fixed |
@@ -106,9 +106,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** No booking on a deleted lot. What happens to existing bookings needs a decision.
 - **Actual:** Lot is gone, the booking stays Confirmed, and new bookings are accepted.
 - **Proposed solution:** Part 1: refuse new bookings on a missing lot. Part 2: deletion policy, see PD-05.
-- **Fix status:** Partly fixed, rest pending PD-05
-- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (734 passed). Not live tested.
-- **Branch:** `fix/booking-creation-lot-rules`
+- **Fix status:** Fixed. Decision PD-05: 1 and 2 together: refuse while bookings are active, then archive.
+- **What changed:** 409 while bookings are active, 503 if that cannot be checked. A deleted lot is hidden, not erased. New column `archived_at`.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/booking-creation-lot-rules`, `fix/lot-archive`
 
 ### BE-005: A closed or unapproved lot can be booked through the API.
 
@@ -204,9 +205,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Depends on the rule you want.
 - **Actual:** Cancelled as PaymentFailed.
 - **Proposed solution:** See PD-01.
-- **Fix status:** Pending decision PD-01
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-01: 1. Do not allow price 0.
+- **What changed:** Price must be above 0 for spots and lots, in the API and in the forms. Existing spots with price 0 need a price.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/price-required`, `fix/lot-form-rules`
 
 ### BE-012: Checking in twice returns 500.
 
@@ -246,9 +248,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Depends on the rule you want.
 - **Actual:** Booking stays Pending or Confirmed.
 - **Proposed solution:** See PD-02.
-- **Fix status:** Pending decision PD-02
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-02: 1. Refuse deletion while a booking is active.
+- **What changed:** 409 with the reason, whatever `confirm` says. 503 if the bookings cannot be checked. The page has no "Delete anyway" any more.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/vehicle-booking-rules`, `fix/vehicle-delete-refusal`
 
 ### BE-015: Login reveals the account state without a correct password.
 
@@ -274,9 +277,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Depends on the rule you want.
 - **Actual:** 201.
 - **Proposed solution:** See PD-03.
-- **Fix status:** Pending decision PD-03
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-03: 1. One active booking per vehicle.
+- **What changed:** 409 "This vehicle already has an active booking." Two requests at the same moment are covered too.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/vehicle-booking-rules`
 
 ### BE-017: Google sign-in with a bad code returns 500.
 
@@ -316,9 +320,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Depends on the rule you want.
 - **Actual:** 18 spots in a lot of 10. Availability shown for spots that do not exist.
 - **Proposed solution:** See PD-06.
-- **Fix status:** Pending decision PD-06
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-06: 2. Calculate total and availability from real spots.
+- **What changed:** `totalSpots` and `availableSpots` are counted by Spot. The typed number is optional and only a plan. New column `planned_spots`. Lots show 0 until Spot has started once.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/real-spot-counts`, `fix/lot-form-rules`
 
 ### BE-020: Packages with known vulnerabilities.
 
@@ -358,9 +363,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Code and docs agree.
 - **Actual:** 409.
 - **Proposed solution:** See PD-12. This is a visible contract change.
-- **Fix status:** Pending decision PD-12
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-12: 1. Change the code to 400.
+- **What changed:** 400 with a hint to add street, city and country.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/lot-input-rules`
 
 ### BE-023: Nearby and search accept impossible values.
 
@@ -386,9 +392,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Depends on the rule you want.
 - **Actual:** 201.
 - **Proposed solution:** See PD-04.
-- **Fix status:** Pending decision PD-04
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-04: 1. Allow overnight, refuse equal times.
+- **What changed:** 18:00 to 02:00 is accepted, equal times are refused. A lot that never closes uses 00:00 to 23:59.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/lot-input-rules`, `fix/lot-form-rules`
 
 ### BE-025: Cancel without a body returns 415 in a different format.
 
@@ -414,9 +421,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Depends on the rule you want.
 - **Actual:** 200 for another manager's booking.
 - **Proposed solution:** See PD-07.
-- **Fix status:** Pending decision PD-07
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-07: 1. Limit managers to their own lots.
+- **What changed:** 404 for a payment of another manager. 503 if the lot cannot be checked. Payment needs `InternalApi:ServiceKey`.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/manager-payment-access`
 
 ### BE-027: A queued or refused payment request uses 2 general tokens.
 
@@ -442,9 +450,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Probably the same rule as suspend.
 - **Actual:** User is deleted.
 - **Proposed solution:** See PD-08.
-- **Fix status:** Pending decision PD-08
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-08: 1. Same rule as suspend.
+- **What changed:** 409 when an admin deletes their own account or another admin.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/admin-delete-protection`
 
 ### BE-029: A confirmed booking whose driver never arrives holds the spot forever.
 
@@ -456,9 +465,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Spot is freed after a grace period.
 - **Actual:** Spot stays Reserved until the driver cancels.
 - **Proposed solution:** See PD-09.
-- **Fix status:** Pending decision PD-09
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-09: 2. No-show at the end of the paid hours, no refund.
+- **What changed:** A check every minute ends the booking and frees the spot. New column `paid_until`, new field `paidUntil`. Both pages tell the driver the rule before it matters. Older bookings use 4 hours after the start.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `feat/no-show`, `fix/no-show-text`
 
 ### BE-030: If RabbitMQ is unavailable when a payment is captured, the paid event is lost.
 
@@ -470,9 +480,10 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** A captured payment always reaches the booking.
 - **Actual:** A paid booking can time out and be cancelled, then refunded.
 - **Proposed solution:** See PD-11. Found by reading the code, not reproduced.
-- **Fix status:** Pending decision PD-11
-- **Automated verification:** Not applicable yet
-- **Branch:** None
+- **Fix status:** Fixed. Decision PD-11: 1. MassTransit outbox, in Payment.
+- **What changed:** The payment and its message are saved together, and sending is repeated until it works. Three new tables in the Payment database. The other services still publish without an outbox, see the note in the record.
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Branch:** `fix/payment-outbox`
 
 ### BE-031: Google sign-in does not check that the email is verified.
 

@@ -1,6 +1,6 @@
 # Deferred live testing
 
-40 tests for the backend and the frontend. **None has been run.** Start only when you decide to.
+55 tests for the backend and the frontend. LT-41 and later cover the decisions PD-01 to PD-16. **None has been run.** Start only when you decide to.
 
 | Test | Bug | Module | Result |
 |---|---|---|---|
@@ -44,6 +44,21 @@
 | LT-38 | FE-015 | 13 pages and dialogs with error boxes, Find lots | Not run |
 | LT-39 | FE-016 | Register driver, Register manager | Not run |
 | LT-40 | FE-017 | Find lots, Lot detail | Not run |
+| LT-41 | BE-011 (PD-01) | Spot, Lot form | Not run |
+| LT-42 | BE-014 (PD-02) | My Vehicles | Not run |
+| LT-43 | BE-016 (PD-03) | Booking review | Not run |
+| LT-44 | BE-024 (PD-04) | Create lot | Not run |
+| LT-45 | BE-004 (PD-05) | ParkingLot, Booking | Not run |
+| LT-46 | BE-019 (PD-06) | My Lots, Find lots | Not run |
+| LT-47 | BE-026 (PD-07) | Payment | Not run |
+| LT-48 | BE-028 (PD-08) | Auth | Not run |
+| LT-49 | BE-029 (PD-09) | Booking detail, Booking, Spot | Not run |
+| LT-50 | BE-005 (PD-10) | Booking review | Not run |
+| LT-51 | BE-030 (PD-11) | Payment, Booking | Not run |
+| LT-52 | BE-022 (PD-12) | Create lot | Not run |
+| LT-53 | FE-018 (PD-14) | Edit lot (manager) | Not run |
+| LT-54 | FE-019 (PD-15) | Booking review, Razorpay | Not run |
+| LT-55 | FE-020 (PD-16) | Find lots (driver) | Not run |
 
 ## LT-01: BE-001
 
@@ -523,4 +538,169 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Search a city with one lot. Set the duration to 1 hour.
 - **Expected result:** "1 LOT IN" and "1 hr".
+- **Actual result:** Not run
+
+## LT-41: PD-01, BE-011
+
+- **Module:** Spot, Lot form
+- **Branch and commit:** Backend: `fix/price-required` 47368d8. Frontend: `fix/lot-form-rules` 18957c3.
+- **Changes made:** Price must be above 0 for spots and lots, in the API and in the forms. Existing spots with price 0 need a price.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Try to save a lot with a minimum price of 0, then a spot with price 0 in bulk create.
+- **Expected result:** Both are refused with a clear message.
+- **Actual result:** Not run
+
+## LT-42: PD-02, BE-014
+
+- **Module:** My Vehicles
+- **Branch and commit:** Backend: `fix/vehicle-booking-rules` 1adf520. Frontend: `fix/vehicle-delete-refusal` 4d47421.
+- **Changes made:** 409 with the reason, whatever `confirm` says. 503 if the bookings cannot be checked. The page has no "Delete anyway" any more.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Delete a vehicle that has a confirmed booking. Cancel the booking, wait until it is cancelled, delete again.
+- **Expected result:** First a refusal with only a Close button, then the vehicle is deleted.
+- **Actual result:** Not run
+
+## LT-43: PD-03, BE-016
+
+- **Module:** Booking review
+- **Branch and commit:** Backend: `fix/vehicle-booking-rules` 1adf520. Frontend: No change, the page shows the reason.
+- **Changes made:** 409 "This vehicle already has an active booking." Two requests at the same moment are covered too.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Book a spot, then book another spot with the same vehicle.
+- **Expected result:** The second booking is refused with the reason.
+- **Actual result:** Not run
+
+## LT-44: PD-04, BE-024
+
+- **Module:** Create lot
+- **Branch and commit:** Backend: `fix/lot-input-rules` fda677c. Frontend: `fix/lot-form-rules` 18957c3.
+- **Changes made:** 18:00 to 02:00 is accepted, equal times are refused. A lot that never closes uses 00:00 to 23:59.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Save a lot with 18:00 to 02:00, then with 18:00 to 18:00.
+- **Expected result:** The first is saved, the second is refused on the closing time.
+- **Actual result:** Not run
+
+## LT-45: PD-05, BE-004
+
+- **Module:** ParkingLot, Booking
+- **Branch and commit:** Backend: `fix/lot-archive` caf7f4c. Frontend: None, no page deletes lots yet.
+- **Changes made:** 409 while bookings are active, 503 if that cannot be checked. A deleted lot is hidden, not erased. New column `archived_at`.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Delete a lot with a confirmed booking through the API. Finish the booking and delete again.
+- **Expected result:** 409 first. Then the lot disappears from search, and the old booking still shows its name.
+- **Actual result:** Not run
+
+## LT-46: PD-06, BE-019
+
+- **Module:** My Lots, Find lots
+- **Branch and commit:** Backend: `fix/real-spot-counts` d461338. Frontend: `fix/lot-form-rules` 18957c3.
+- **Changes made:** `totalSpots` and `availableSpots` are counted by Spot. The typed number is optional and only a plan. New column `planned_spots`. Lots show 0 until Spot has started once.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Create a lot, add 3 spots, book one.
+- **Expected result:** "No spots added yet", then 3 spots, and 2 available for drivers.
+- **Actual result:** Not run
+
+## LT-47: PD-07, BE-026
+
+- **Module:** Payment
+- **Branch and commit:** Backend: `fix/manager-payment-access` 0acc601. Frontend: None, no manager page reads payments.
+- **Changes made:** 404 for a payment of another manager. 503 if the lot cannot be checked. Payment needs `InternalApi:ServiceKey`.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Read a payment by id as the manager of the lot, then as another manager.
+- **Expected result:** 200, then 404.
+- **Actual result:** Not run
+
+## LT-48: PD-08, BE-028
+
+- **Module:** Auth
+- **Branch and commit:** Backend: `fix/admin-delete-protection` 0c313b3. Frontend: None, no page deletes users.
+- **Changes made:** 409 when an admin deletes their own account or another admin.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** As admin delete your own account through the API.
+- **Expected result:** 409, the account still works.
+- **Actual result:** Not run
+
+## LT-49: PD-09, BE-029
+
+- **Module:** Booking detail, Booking, Spot
+- **Branch and commit:** Backend: `feat/no-show` 7648ae6. Frontend: `fix/no-show-text` 5fc8d29.
+- **Changes made:** A check every minute ends the booking and frees the spot. New column `paid_until`, new field `paidUntil`. Both pages tell the driver the rule before it matters. Older bookings use 4 hours after the start.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Book 1 hour, pay, do not check in, wait until the paid time is over.
+- **Expected result:** The page names the deadline. Then the booking is No-show, the spot is free, there is no refund, and the email says so.
+- **Actual result:** Not run
+
+## LT-50: PD-10, BE-005
+
+- **Module:** Booking review
+- **Branch and commit:** Backend: `fix/lot-check-required` fc02116. Frontend: `fix/no-show-text` 5fc8d29.
+- **Changes made:** 503 "Nothing was booked or charged." Try again works.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Stop ParkingLot, press Pay, start it again, press Try again.
+- **Expected result:** "Nothing was booked or charged", then the payment opens.
+- **Actual result:** Not run
+
+## LT-51: PD-11, BE-030
+
+- **Module:** Payment, Booking
+- **Branch and commit:** Backend: `fix/payment-outbox` fb769ee. Frontend: None.
+- **Changes made:** The payment and its message are saved together, and sending is repeated until it works. Three new tables in the Payment database. The other services still publish without an outbox, see the note in the record.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Pay with RabbitMQ stopped, then start RabbitMQ again within the payment time.
+- **Expected result:** The booking becomes Confirmed by itself.
+- **Actual result:** Not run
+
+## LT-52: PD-12, BE-022
+
+- **Module:** Create lot
+- **Branch and commit:** Backend: `fix/lot-input-rules` fda677c. Frontend: No change, the form shows the reason.
+- **Changes made:** 400 with a hint to add street, city and country.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Save a lot with an address that does not exist.
+- **Expected result:** A message asks for street, city and country. The API answers 400.
+- **Actual result:** Not run
+
+## LT-53: PD-14, FE-018
+
+- **Module:** Edit lot (manager)
+- **Branch and commit:** Backend: `fix/not-owner-forbidden` 049d61e. Frontend: `fix/lot-form-rules` 18957c3.
+- **Changes made:** ParkingLot, Spot, Vehicle and Booking answer 403. 401 now only means that the login is missing or expired.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open the edit address of another manager's lot.
+- **Expected result:** Back to My Lots with "You don't have permission", still logged in.
+- **Actual result:** Not run
+
+## LT-54: PD-15, FE-019
+
+- **Module:** Booking review, Razorpay
+- **Branch and commit:** Backend: None. Frontend: `feat/payment-prefill` 2111159.
+- **Changes made:** The Razorpay form is filled in, and the page says so before the driver pays. Your privacy text should mention it too.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Press Pay as a driver with a phone number in the profile.
+- **Expected result:** The page mentions the sharing, and the Razorpay form is filled in.
+- **Actual result:** Not run
+
+## LT-55: PD-16, FE-020
+
+- **Module:** Find lots (driver)
+- **Branch and commit:** Backend: None. Frontend: `fix/remove-mock-map` 82eca78.
+- **Changes made:** Nearby lots use the full page. A real map needs a provider and a key, and stays open as a new feature.
+- **Verification so far:** Passed. Unit and integration tests only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Allow location on a phone and on a computer.
+- **Expected result:** A list of real nearby lots, one column on a phone and two on a computer, no map.
 - **Actual result:** Not run

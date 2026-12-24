@@ -2,7 +2,7 @@
 
 Repository: `ChiragPatil-10/parkease-backend`. Integration branch: `dev`. Author of every commit: Chirag Patil.
 
-**Dates are real.** The backend had no Git history before 24 December 2026, so every date below is that day. File times and migration names are not proof of earlier work, so no earlier dates were made up. The requested October timeline is an open question: see PD-13 in [pending-decisions-master.md](pending-decisions-master.md).
+**Dates are real.** The backend had no Git history before 24 December 2026, so every date below is that day. File times and migration names are not proof of earlier work, so no earlier dates were made up. The requested October timeline was decided against: see PD-13 in [pending-decisions-master.md](pending-decisions-master.md).
 
 `main` holds the base commit dfa6e0e (shared protos, infrastructure, scripts, documentation). Nothing after it has been merged into `main`.
 
@@ -41,5 +41,19 @@ All were pushed and merged into `dev`. Each fix branch was built and tested in f
 | `fix/request-validation-gaps` | BE-018, BE-021, BE-023, BE-025 | 338716c | 4490fc1 | 784 |
 | `chore/security-package-updates` | BE-020, BE-034 | 847d844 | 9e0666d | 784 |
 | `docs/backend-fix-results` | Fix results | This commit | See `git log dev` | Documentation only |
+| `fix/price-required` | BE-011 (PD-01) | 47368d8 | b731c93 | All, count not recorded |
+| `fix/lot-input-rules` | BE-022, BE-024 (PD-04, PD-12) | fda677c | b178176 | 794 |
+| `fix/not-owner-forbidden` | FE-018 (PD-14) | 049d61e | 5713eaa | 794 |
+| `fix/admin-delete-protection` | BE-028 (PD-08) | 0c313b3 | f1ee245 | All, count not recorded |
+| `fix/vehicle-booking-rules` | BE-014, BE-016 (PD-02, PD-03) | 1adf520 | 918cbbf | 806 |
+| `fix/lot-check-required` | BE-005 (PD-10) | fc02116 | 4d5007a | 806 |
+| `feat/no-show` | BE-029 (PD-09) | 7648ae6 | cf2a068 | 814 |
+| `fix/real-spot-counts` | BE-019 (PD-06) | d461338 | 5098a1c | 827 |
+| `fix/lot-archive` | BE-004 (PD-05) | caf7f4c | aa88c74 | 833 |
+| `fix/manager-payment-access` | BE-026 (PD-07) | 0acc601 | e9f904c | 840 |
+| `fix/payment-outbox` | BE-030 (PD-11) | fb769ee | f675571 | 844 |
+| `docs/decision-results` | Decision results | This commit | See `git log dev` | 844 |
+
+The messages of caf7f4c, d461338, 0acc601 and fb769ee name a wrong bug ID. This table has the right ones.
 
 No branch was deleted and nothing was force pushed.

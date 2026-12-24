@@ -4,7 +4,7 @@ using ParkEase.ParkingLot.Application.Services;
 
 namespace ParkEase.ParkingLot.Tests;
 
-/// <summary>A lot with active bookings cannot be deleted; a deleted lot is hidden, not erased (PD-05, BE-012).</summary>
+/// <summary>A lot with active bookings cannot be deleted; a deleted lot is hidden, not erased (PD-05, BE-004).</summary>
 [TestFixture]
 public class DeleteLotTests
 {

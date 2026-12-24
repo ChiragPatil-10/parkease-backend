@@ -6,7 +6,7 @@ using ParkEase.Payment.Infrastructure.Services;
 
 namespace ParkEase.Payment.Tests;
 
-/// <summary>Who may look at a payment (PD-07, BE-027).</summary>
+/// <summary>Who may look at a payment (PD-07, BE-026).</summary>
 [TestFixture]
 public class PaymentAccessTests
 {
