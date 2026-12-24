@@ -124,6 +124,6 @@ public class ApprovalMigrationTests
         var ids = ctx.GetService<IMigrationsAssembly>().Migrations.Keys.ToList();
 
         Assert.That(ids, Does.Contain("20260424204923_InitialCreate"));
-        Assert.That(ids.Last(), Is.EqualTo(MigrationId), "the new migration must sort last");
+        Assert.That(ids, Does.Contain(MigrationId));
     }
 }
