@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ParkEase.Auth.Domain.Entities;
 using ParkEase.Auth.Domain.Interface;
 using ParkEase.Auth.Domain.Enums;
@@ -26,7 +27,18 @@ public sealed class UserRepository : IUserRepository
     public async Task AddAsync(User user, CancellationToken ct = default)
     {
         await _db.Users.AddAsync(user, ct);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        // The service checks first; this covers two requests at the same moment.
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_users_email"
+        })
+        {
+            throw new InvalidOperationException($"Email '{user.Email}' is already registered.", ex); // HTTP 409
+        }
     }
 
     // ── Phase 2 ───────────────────────────────────────────────────────────

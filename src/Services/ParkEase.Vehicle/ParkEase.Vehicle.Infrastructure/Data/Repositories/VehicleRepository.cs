@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ParkEase.Vehicle.Domain.Entities;
 using ParkEase.Vehicle.Domain.Interfaces;
 
@@ -25,7 +26,18 @@ public sealed class VehicleRepository : IVehicleRepository
     public async Task AddAsync(VehicleEntity vehicle, CancellationToken ct = default)
     {
         await _db.Vehicles.AddAsync(vehicle, ct);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        // The service checks first; this covers two requests at the same moment.
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_vehicles_plate_number"
+        })
+        {
+            throw new InvalidOperationException($"A vehicle with plate number '{vehicle.PlateNumber}' is already registered.", ex); // HTTP 409
+        }
     }
 
     public async Task UpdateAsync(VehicleEntity vehicle, CancellationToken ct = default)
