@@ -145,10 +145,11 @@ public class BookingCreationValidatorTests
     }
 
     [Test]
-    public void Amount_FreeSpot_OnlyAcceptsZero()
+    public void ASpotWithoutAPrice_CannotBeBooked_WhateverTheAmount()
     {
-        Assert.DoesNotThrow(() => Validate(Request(total: 0m), Spot(price: 0m)));
-        Assert.Throws<ArgumentException>(() => Validate(Request(total: 5m), Spot(price: 0m)));
+        // 409, not 400: the driver did nothing wrong, the spot is not ready.
+        Assert.Throws<InvalidOperationException>(() => Validate(Request(total: 0m), Spot(price: 0m)));
+        Assert.Throws<InvalidOperationException>(() => Validate(Request(total: 5m), Spot(price: 0m)));
     }
 
     // ── d. spot must be Available ────────────────────────────────────────────

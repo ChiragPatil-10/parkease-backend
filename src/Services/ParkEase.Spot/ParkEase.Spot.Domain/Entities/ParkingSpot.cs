@@ -70,8 +70,8 @@ public sealed class ParkingSpot
             throw new ArgumentException("ManagerId is required.");
         if (string.IsNullOrWhiteSpace(spotNumber))
             throw new ArgumentException("SpotNumber is required.");
-        if (pricePerHour < 0)
-            throw new ArgumentException("PricePerHour must be >= 0.");
+        if (pricePerHour <= 0)
+            throw new ArgumentException("Price per hour must be greater than 0.");
 
         EnforceGuards(spotType, vehicleType, isEvCharging, isHandicapped);
 
@@ -102,8 +102,8 @@ public sealed class ParkingSpot
         decimal     pricePerHour,
         int         floor)
     {
-        if (pricePerHour < 0)
-            throw new ArgumentException("PricePerHour must be >= 0.");
+        if (pricePerHour <= 0)
+            throw new ArgumentException("Price per hour must be greater than 0.");
 
         EnforceGuards(spotType, vehicleType, isEvCharging, isHandicapped);
 

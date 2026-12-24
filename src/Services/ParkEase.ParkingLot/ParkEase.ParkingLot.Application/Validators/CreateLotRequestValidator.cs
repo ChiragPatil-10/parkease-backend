@@ -25,7 +25,7 @@ public sealed class CreateLotRequestValidator : AbstractValidator<CreateLotReque
             .GreaterThan(0).WithMessage("Total spots must be greater than 0.");
 
         RuleFor(x => x.MinPricePerHour)
-            .GreaterThanOrEqualTo(0).WithMessage("Min price must be >= 0.");
+            .GreaterThan(0).WithMessage("Min price must be greater than 0.");
 
         RuleFor(x => x.MaxPricePerHour)
             .GreaterThanOrEqualTo(x => x.MinPricePerHour)
