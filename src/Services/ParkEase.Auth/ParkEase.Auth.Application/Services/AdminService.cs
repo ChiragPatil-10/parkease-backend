@@ -168,12 +168,11 @@ public sealed class AdminService : IAdminService
         var beforeApp  = SnapshotApplication(application);
         var beforeUser = Snapshot(user);
 
-        // Update application status
+        // Both changes are made before the first save. The repositories share one DbContext, so that save
+        // commits the application and the activated user together: never one without the other.
         application.Approve();
-        await _applications.UpdateAsync(application, ct);
-
-        // Activate user so they can now login
         user.Activate();
+        await _applications.UpdateAsync(application, ct);
         await _users.UpdateAsync(user, ct);
 
         await _audit.AddAsync(AuditLog.Create(

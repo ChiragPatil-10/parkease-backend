@@ -107,6 +107,32 @@ public class AuthRefreshTokenFlowTests
     }
 
     [Test]
+    public async Task Deactivate_EndsEverySession()
+    {
+        var phone  = await Login();
+        var laptop = await Login();
+        var user   = await _db.Users.SingleAsync();
+
+        await _svc.DeactivateAsync(user.UserId);
+
+        Assert.That(await _db.RefreshTokens.CountAsync(t => !t.IsRevoked), Is.EqualTo(0));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.RefreshTokenAsync(phone.RefreshToken!));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.RefreshTokenAsync(laptop.RefreshToken!));
+    }
+
+    [Test]
+    public async Task Refresh_ForAnInactiveUser_IsRejected_EvenWithAnUnrevokedToken()
+    {
+        var login = await Login();
+        var user  = await _db.Users.SingleAsync();
+        user.Deactivate();
+        await _db.SaveChangesAsync();
+
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.RefreshTokenAsync(login.RefreshToken!));
+        Assert.That(await _db.RefreshTokens.CountAsync(), Is.EqualTo(1), "no new token was issued");
+    }
+
+    [Test]
     public async Task Refresh_WithAnUnknownToken_IsRejected()
     {
         await Login();
