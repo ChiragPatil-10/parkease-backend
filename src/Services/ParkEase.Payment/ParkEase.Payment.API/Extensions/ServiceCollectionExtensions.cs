@@ -75,6 +75,7 @@ public static class ServiceCollectionExtensions
             x.AddConsumer<BookingCreatedEventConsumer>();
             x.AddConsumer<BookingCompletedEventConsumer>();
             x.AddConsumer<BookingCancelledEventConsumer>();
+            x.AddPaymentOutbox();
 
             // Unique per-service prefix so Payment's queue names never collide with
             // another service's identically-named consumer classes (e.g. Notification

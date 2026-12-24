@@ -1,3 +1,4 @@
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using ParkEase.Payment.Domain.Entities;
 
@@ -12,5 +13,8 @@ public sealed class PaymentDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PaymentDbContext).Assembly);
+
+        // Messages waiting to be sent, stored in the same transaction as the payment (see PaymentOutbox).
+        modelBuilder.AddTransactionalOutboxEntities();
     }
 }

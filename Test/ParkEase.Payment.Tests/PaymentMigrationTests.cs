@@ -64,7 +64,7 @@ public class PaymentMigrationTests
 
     private static string? AdminConnection => Environment.GetEnvironmentVariable(EnvVar);
 
-    private static async Task WithTempDatabase(Func<string, Task> test)
+    internal static async Task WithTempDatabase(Func<string, Task> test)
     {
         var admin = AdminConnection;
         if (string.IsNullOrWhiteSpace(admin))

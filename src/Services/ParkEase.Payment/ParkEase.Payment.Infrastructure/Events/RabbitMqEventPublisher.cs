@@ -5,7 +5,8 @@ using ParkEase.Payment.Application.Interfaces;
 namespace ParkEase.Payment.Infrastructure.Events;
 
 /// <summary>
-/// Publishes events to RabbitMQ via MassTransit. Each message type gets its own
+/// Publishes events to RabbitMQ via MassTransit and the outbox: the message is sent once the payment change is
+/// saved, so publish before saving (see <see cref="PaymentOutbox"/>). Each message type gets its own
 /// fanout exchange automatically — this is how PaymentHeldEvent/PaymentFailedEvent
 /// land on the same exchange the Booking saga is already listening on (namespace +
 /// type name match, per §0), and how PaymentCapturedEvent/PaymentRefundedEvent
@@ -26,23 +27,9 @@ public sealed class RabbitMqEventPublisher : IEventPublisher
 
     public async Task PublishAsync<T>(T message, CancellationToken ct = default) where T : class
     {
-        try
-        {
-            await _publishEndpoint.Publish(message, ct);
+        // A failure must reach the caller: nothing has been saved yet, so the whole step can be tried again.
+        await _publishEndpoint.Publish(message, ct);
 
-            _logger.LogInformation(
-                "[RABBITMQ] Published {EventType}: {@Payload}",
-                typeof(T).Name,
-                message);
-        }
-        catch (Exception ex)
-        {
-            // Never let a publish failure crash the consumer — the DB change is
-            // already committed. Consider the MassTransit Outbox pattern for
-            // guaranteed delivery (same caveat as Booking's publisher).
-            _logger.LogError(ex,
-                "[RABBITMQ] Failed to publish {EventType} — message lost.",
-                typeof(T).Name);
-        }
+        _logger.LogInformation("[RABBITMQ] Stored {EventType} for sending: {@Payload}", typeof(T).Name, message);
     }
 }
