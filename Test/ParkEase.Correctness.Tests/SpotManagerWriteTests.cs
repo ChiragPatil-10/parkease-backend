@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ParkEase.Spot.Application.DTOs;
+using ParkEase.Spot.Application.Exceptions;
 using ParkEase.Spot.Application.Interfaces;
 using ParkEase.Spot.Application.Mappings;
 using ParkEase.Spot.Application.Services;
@@ -56,8 +57,8 @@ public class SpotManagerWriteTests
     {
         var other = Guid.NewGuid();
 
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.CreateAsync(other, Single(), null));
-        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _service.BulkCreateAsync(other, Bulk(), null));
+        Assert.ThrowsAsync<NotOwnerException>(() => _service.CreateAsync(other, Single(), null));
+        Assert.ThrowsAsync<NotOwnerException>(() => _service.BulkCreateAsync(other, Bulk(), null));
 
         _repo.Verify(r => r.AddAsync(It.IsAny<ParkingSpot>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(r => r.AddRangeAsync(It.IsAny<IEnumerable<ParkingSpot>>(), It.IsAny<CancellationToken>()), Times.Never);

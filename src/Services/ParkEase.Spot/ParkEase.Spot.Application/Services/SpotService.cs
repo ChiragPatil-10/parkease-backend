@@ -3,6 +3,7 @@ using AutoMapper;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using ParkEase.Spot.Application.DTOs;
+using ParkEase.Spot.Application.Exceptions;
 using ParkEase.Spot.Application.Interfaces;
 using ParkEase.Spot.Domain.Entities;
 using ParkEase.Spot.Domain.Enums;
@@ -371,7 +372,7 @@ public sealed class SpotService : ISpotService
     private static void EnsureOwnership(ParkingSpot spot, Guid requesterId)
     {
         if (spot.ManagerId != requesterId)
-            throw new UnauthorizedAccessException(NotLotOwnerMessage);
+            throw new NotOwnerException(NotLotOwnerMessage);
     }
 
     private const string NotLotOwnerMessage = "You do not own this parking spot's lot.";
@@ -388,7 +389,7 @@ public sealed class SpotService : ISpotService
 
         // Only managers reach the create endpoints, so there is no admin exception here.
         if (lot.ManagerId != requesterId)
-            throw new UnauthorizedAccessException(NotLotOwnerMessage);
+            throw new NotOwnerException(NotLotOwnerMessage);
 
         if (!lot.IsApproved)
             throw new InvalidOperationException("Cannot add spots to a lot that has not been approved.");

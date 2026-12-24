@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.Extensions.Logging;
 using ParkEase.Vehicle.Application.DTOs;
+using ParkEase.Vehicle.Application.Exceptions;
 using ParkEase.Vehicle.Application.Interfaces;
 using ParkEase.Vehicle.Domain;
 using ParkEase.Vehicle.Domain.Entities;
@@ -120,6 +121,6 @@ public sealed class VehicleService : IVehicleService
     private static void EnsureOwnership(VehicleEntity vehicle, Guid requesterId)
     {
         if (vehicle.DriverId != requesterId)
-            throw new UnauthorizedAccessException("You do not own this vehicle.");
+            throw new NotOwnerException("You do not own this vehicle.");
     }
 }

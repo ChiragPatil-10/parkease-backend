@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ParkEase.Booking.Application.DTOs;
+using ParkEase.Booking.Application.Exceptions;
 
 namespace ParkEase.Booking.API.Middleware;
 
@@ -45,6 +46,7 @@ public sealed class ExceptionHandlingMiddleware
         {
             DbUpdateConcurrencyException    _  => (HttpStatusCode.Conflict,           "Booking was modified concurrently — please retry."),
             InvalidOperationException       e  => (HttpStatusCode.Conflict,           e.Message),
+            NotOwnerException               e  => (HttpStatusCode.Forbidden,          e.Message),
             UnauthorizedAccessException     e  => (HttpStatusCode.Unauthorized,       e.Message),
             ArgumentException               e  => (HttpStatusCode.BadRequest,         e.Message),
             KeyNotFoundException            e  => (HttpStatusCode.NotFound,           e.Message),
