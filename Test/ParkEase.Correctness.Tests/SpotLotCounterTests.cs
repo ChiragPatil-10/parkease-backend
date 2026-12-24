@@ -34,23 +34,19 @@ public class SpotLotCounterTests
         public Task<LotDto?> GetLotAsync(Guid lotId, CancellationToken ct = default) =>
             Task.FromResult<LotDto?>(null);
 
-        public Task DecrementAvailableAsync(Guid lotId, CancellationToken ct = default)
-        {
-            Decrements++;
-            if (Available <= 0) throw new InvalidOperationException("No available spots.");
-            Available--;
-            return Task.CompletedTask;
-        }
+        public Action? AfterCall { get; set; }
 
-        public Task IncrementAvailableAsync(Guid lotId, CancellationToken ct = default)
+        public Task SetSpotCountsAsync(Guid lotId, int total, int available, CancellationToken ct = default)
         {
-            Increments++;
-            if (Available >= TotalSpots) throw new InvalidOperationException("Available spots already at maximum.");
-            Available++;
+            if (available < Available) Decrements++;
+            if (available > Available) Increments++;
+            Available = available;
+            AfterCall?.Invoke();
             return Task.CompletedTask;
         }
     }
 
+    private int           _taken;   // other spots taken by someone else
     private FakeLotClient _lot     = null!;
     private ParkingSpot   _spot    = null!;
     private SpotService   _service = null!;
@@ -64,6 +60,10 @@ public class SpotLotCounterTests
 
         var repo = new Mock<ISpotRepository>();
         repo.Setup(r => r.GetByIdAsync(_spot.SpotId, It.IsAny<CancellationToken>())).ReturnsAsync(_spot);
+        // Four other spots are always free.
+        repo.Setup(r => r.GetCountsAsync(LotId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new SpotCounts(TotalSpots, TotalSpots - _taken - (_spot.Status == SpotStatus.Available ? 0 : 1)));
+        _taken = 0;
 
         var mapper = new MapperConfiguration(
             cfg => cfg.AddProfile<SpotProfile>(), NullLoggerFactory.Instance).CreateMapper();
@@ -82,6 +82,16 @@ public class SpotLotCounterTests
         await _service.ReserveAsync(_spot.SpotId, Actor, BookingId, null);
 
         Assert.That(_lot.Available, Is.EqualTo(TotalSpots - 1));
+    }
+
+    [Test]
+    public async Task AChangeThatLandsWhileTheCountIsBeingSent_IsSentToo()
+    {
+        _lot.AfterCall = () => { _taken = 2; };
+
+        await _service.ReserveAsync(_spot.SpotId, Actor, BookingId, null);
+
+        Assert.That(_lot.Available, Is.EqualTo(TotalSpots - 3), "the lot ends with the latest count, not the first one");
     }
 
     [Test]

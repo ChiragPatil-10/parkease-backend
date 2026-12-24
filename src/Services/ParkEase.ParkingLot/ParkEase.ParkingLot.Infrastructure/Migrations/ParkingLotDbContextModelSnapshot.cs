@@ -120,8 +120,12 @@ namespace ParkEase.ParkingLot.Infrastructure.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("open_time");
 
+                    b.Property<int?>("PlannedSpots")
+                        .HasColumnType("integer")
+                        .HasColumnName("planned_spots");
+
                     b.Property<DateTime?>("RejectedAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("timestamp without time zone")
                         .HasColumnName("rejected_at");
 
                     b.Property<int>("TotalSpots")

@@ -84,6 +84,7 @@ internal sealed class Harness : IDisposable
     {
         var lot = ParkingLotEntity.Create(name, "123 MG Road, Bangalore", "Bangalore", 12.97, 77.59,
             10, 10m, 20m, new TimeOnly(6, 0), new TimeOnly(22, 0), managerId ?? Guid.NewGuid());
+        lot.SetSpotCounts(10, 10);
         await Repo.AddAsync(lot);
         return lot;
     }

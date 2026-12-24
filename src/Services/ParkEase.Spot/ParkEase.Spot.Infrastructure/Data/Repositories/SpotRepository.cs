@@ -50,6 +50,16 @@ public sealed class SpotRepository : ISpotRepository
     public Task<int> GetAvailableCountAsync(Guid lotId, CancellationToken ct = default)
         => _db.Spots.CountAsync(s => s.LotId == lotId && s.Status == SpotStatus.Available, ct);
 
+    public async Task<SpotCounts> GetCountsAsync(Guid lotId, CancellationToken ct = default)
+        => await _db.Spots
+                    .Where(s => s.LotId == lotId)
+                    .GroupBy(s => s.LotId)
+                    .Select(g => new SpotCounts(g.Count(), g.Count(s => s.Status == SpotStatus.Available)))
+                    .FirstOrDefaultAsync(ct);   // no spots: 0 and 0
+
+    public async Task<IReadOnlyList<Guid>> GetLotIdsAsync(CancellationToken ct = default)
+        => await _db.Spots.Select(s => s.LotId).Distinct().ToListAsync(ct);
+
     public async Task AddAsync(ParkingSpot spot, CancellationToken ct = default)
     {
         await _db.Spots.AddAsync(spot, ct);

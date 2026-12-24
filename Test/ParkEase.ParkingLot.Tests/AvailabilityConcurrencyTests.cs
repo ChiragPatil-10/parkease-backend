@@ -16,6 +16,7 @@ public class AvailabilityConcurrencyTests
         await using var ctx = TempPostgres.Context(cs);
         var lot = ParkingLotEntity.Create("Lot", "123 MG Road, Bangalore", "Bangalore", 12.97, 77.59,
             10, 10m, 20m, new TimeOnly(6, 0), new TimeOnly(22, 0), Guid.NewGuid());
+        lot.SetSpotCounts(10, 10);
         await new ParkingLotRepository(ctx).AddAsync(lot);
         return lot.LotId;
     }
@@ -42,7 +43,7 @@ public class AvailabilityConcurrencyTests
         {
             // After the edit has read the lot and before it saves, a booking takes a spot.
             if (++attempts == 1)
-                ModifyAsync(cs, id, l => l.DecrementAvailable()).GetAwaiter().GetResult();
+                ModifyAsync(cs, id, l => l.SetSpotCounts(10, 9)).GetAwaiter().GetResult();
 
             lot.Update("Renamed", lot.Address, lot.City, lot.Latitude, lot.Longitude, 12, 10m, 20m,
                 lot.OpenTime, lot.CloseTime, null);
@@ -53,7 +54,9 @@ public class AvailabilityConcurrencyTests
         {
             Assert.That(attempts, Is.EqualTo(2), "the stale save must be refused and retried");
             Assert.That(saved.Name, Is.EqualTo("Renamed"));
-            Assert.That(saved.AvailableSpots, Is.EqualTo(11), "10 - 1 booked + 2 added");
+            Assert.That(saved.AvailableSpots, Is.EqualTo(9), "the booking is still counted");
+            Assert.That(saved.TotalSpots, Is.EqualTo(10), "the typed number does not change the real count");
+            Assert.That(saved.PlannedSpots, Is.EqualTo(12));
         });
     });
 

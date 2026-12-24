@@ -65,6 +65,7 @@ public sealed class SpotService : ISpotService
 
         await _repo.AddAsync(spot, ct);
         await InvalidateCountCacheAsync(spot.LotId);
+        await TrySyncLotCountsAsync(spot.LotId);
 
         await _events.PublishAsync(
             new SpotCreatedEvent(spot.SpotId, spot.LotId, spot.ManagerId, DateTime.UtcNow), ct);
@@ -92,6 +93,7 @@ public sealed class SpotService : ISpotService
 
         await _repo.AddRangeAsync(spots, ct);
         await InvalidateCountCacheAsync(req.LotId);
+        await TrySyncLotCountsAsync(req.LotId);
 
         foreach (var spot in spots)
         {
@@ -213,6 +215,7 @@ public sealed class SpotService : ISpotService
 
         await _repo.DeleteAsync(spot, ct);
         await InvalidateCountCacheAsync(spot.LotId);
+        await TrySyncLotCountsAsync(spot.LotId);
 
         var log = SpotAuditLog.Create(requesterId, "DELETE_SPOT", spotId, before, null, ipAddress);
         await _audit.AddAsync(log, ct);
@@ -256,17 +259,7 @@ public sealed class SpotService : ISpotService
         await _events.PublishAsync(
             new SpotReservedEvent(spot.SpotId, spot.LotId, actorId, DateTime.UtcNow), pct);
 
-        // Best-effort lot counter sync — never blocks spot transition
-        try
-        {
-            await _lotClient.DecrementAvailableAsync(spot.LotId, pct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex,
-                "Failed to sync lot counter for lot {LotId} after reserving spot {SpotId}",
-                spot.LotId, spot.SpotId);
-        }
+        await TrySyncLotCountsAsync(spot.LotId);
 
         return _mapper.Map<SpotResponse>(spot);
     }
@@ -291,8 +284,7 @@ public sealed class SpotService : ISpotService
         await _events.PublishAsync(
             new SpotOccupiedEvent(spot.SpotId, spot.LotId, actorId, DateTime.UtcNow), ct);
 
-        // No lot counter change: Reserved -> Occupied leaves the spot unavailable, and
-        // ReserveAsync already took it out of the lot's AvailableSpots.
+        // The lot's counts do not change: Reserved -> Occupied leaves the spot unavailable.
 
         return _mapper.Map<SpotResponse>(spot);
     }
@@ -324,8 +316,7 @@ public sealed class SpotService : ISpotService
 
         spot.Release();
 
-        // A concurrent release loses here with a concurrency conflict (xmin), before the lot count below
-        // is touched, so one committed release means exactly one increment.
+        // A concurrent release loses here with a concurrency conflict (xmin).
         await _repo.UpdateAsync(spot, ct);
 
         using var postCommit = StartPostCommitWork();
@@ -339,19 +330,45 @@ public sealed class SpotService : ISpotService
         await _events.PublishAsync(
             new SpotReleasedEvent(spot.SpotId, spot.LotId, actorId, DateTime.UtcNow), pct);
 
-        // Best-effort lot counter sync. Lot refuses to go above TotalSpots, which also bounds any drift.
+        await TrySyncLotCountsAsync(spot.LotId);
+
+        return new SpotReleaseResult(SpotReleaseOutcome.Released, _mapper.Map<SpotResponse>(spot));
+    }
+
+    // ── Lot counts ─────────────────────────────────────────────────────────────
+
+    private const int MaxCountSyncs = 5;
+
+    /// <summary>
+    /// Counts the lot's spots and sends the result to the lot. Two changes at the same moment can arrive there
+    /// in the wrong order, so the count is repeated after sending and sent again when it is different by then.
+    /// </summary>
+    public async Task SyncLotCountsAsync(Guid lotId, CancellationToken ct = default)
+    {
+        var counts = await _repo.GetCountsAsync(lotId, ct);
+        for (var i = 0; i < MaxCountSyncs; i++)
+        {
+            await _lotClient.SetSpotCountsAsync(lotId, counts.Total, counts.Available, ct);
+
+            var now = await _repo.GetCountsAsync(lotId, ct);
+            if (now == counts)
+                return;
+            counts = now;
+        }
+    }
+
+    /// <summary>Never fails the caller, whose change is already saved. The background sync repairs a missed update.</summary>
+    private async Task TrySyncLotCountsAsync(Guid lotId)
+    {
+        using var postCommit = StartPostCommitWork();
         try
         {
-            await _lotClient.IncrementAvailableAsync(spot.LotId, pct);
+            await SyncLotCountsAsync(lotId, postCommit.Token);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex,
-                "Failed to sync lot counter for lot {LotId} after releasing spot {SpotId}",
-                spot.LotId, spot.SpotId);
+            _logger.LogWarning(ex, "Could not send the spot counts of lot {LotId}; the background sync will.", lotId);
         }
-
-        return new SpotReleaseResult(SpotReleaseOutcome.Released, _mapper.Map<SpotResponse>(spot));
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────

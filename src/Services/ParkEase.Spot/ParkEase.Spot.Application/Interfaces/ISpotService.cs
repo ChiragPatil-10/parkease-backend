@@ -29,4 +29,7 @@ public interface ISpotService
     /// This booking, no recorded holder (legacy row), or an empty <paramref name="bookingId"/> (admin/repair): freed.
     /// </summary>
     Task<SpotReleaseResult> ReleaseAsync(Guid spotId, Guid actorId, Guid? bookingId, string? ipAddress, CancellationToken ct = default);
+
+    /// <summary>Counts the spots of a lot and tells ParkingLot the total and the free ones. Throws when it cannot be reached.</summary>
+    Task SyncLotCountsAsync(Guid lotId, CancellationToken ct = default);
 }

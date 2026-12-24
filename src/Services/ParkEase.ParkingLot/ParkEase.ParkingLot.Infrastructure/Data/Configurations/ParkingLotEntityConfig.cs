@@ -51,6 +51,9 @@ public sealed class ParkingLotEntityConfig : IEntityTypeConfiguration<ParkingLot
                .HasColumnName("available_spots")
                .IsRequired();
 
+        builder.Property(p => p.PlannedSpots)
+               .HasColumnName("planned_spots");
+
         builder.Property(p => p.MinPricePerHour)
                .HasColumnName("min_price_per_hour")
                .HasPrecision(10, 2)

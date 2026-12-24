@@ -331,6 +331,33 @@ public sealed class ParkingLotService : IParkingLotService
         return lot.AvailableSpots;
     }
 
+    public async Task<int> SetSpotCountsAsync(
+        Guid lotId, int total, int available, CancellationToken ct = default)
+    {
+        var before  = 0;
+        var changed = false;
+        var lot = await ModifyOrThrowAsync(lotId, l =>
+        {
+            before  = l.AvailableSpots;
+            changed = l.SetSpotCounts(total, available);
+        }, ct);
+
+        if (!changed)
+            return lot.AvailableSpots;
+
+        await _events.PublishAsync(
+            new LotAvailabilityUpdatedEvent(
+                lot.LotId,
+                lot.AvailableSpots,
+                lot.TotalSpots,
+                available < before ? "DECREMENT" : available > before ? "INCREMENT" : "TOTAL",
+                DateTime.UtcNow), ct);
+
+        await InvalidateAvailabilityCacheAsync(lotId);
+
+        return lot.AvailableSpots;
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────
 
     private async Task<Domain.Entities.ParkingLotEntity> GetOrThrowAsync(

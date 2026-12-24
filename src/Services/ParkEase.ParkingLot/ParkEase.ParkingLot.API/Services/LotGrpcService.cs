@@ -58,6 +58,22 @@ public sealed class LotGrpcService : LotService.LotServiceBase
         return new LotAvailabilityResponse { AvailableSpots = available };
     }
 
+    public override async Task<LotAvailabilityResponse> SetSpotCounts(
+        SetSpotCountsRequest request, ServerCallContext context)
+    {
+        var lotId = ParseGuid(request.LotId, nameof(request.LotId));
+        try
+        {
+            var available = await _service.SetSpotCountsAsync(
+                lotId, request.TotalSpots, request.AvailableSpots, context.CancellationToken);
+            return new LotAvailabilityResponse { AvailableSpots = available };
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, $"Parking lot '{lotId}' was not found."));
+        }
+    }
+
     // ── Private helpers ──────────────────────────────────────────────────────
 
     private static Guid ParseGuid(string value, string fieldName)
