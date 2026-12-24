@@ -16,40 +16,40 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 
 | ID | Severity | Service | Problem | Status |
 |---|---|---|---|---|
-| BE-001 | Critical | Booking, Spot | A refused check-in still takes the spot and can block another driver who has paid. | Open |
-| BE-002 | Critical | ParkingLot | Lots cannot be created on a fresh database. | Open |
-| BE-003 | High | Spot | Any manager can add spots to another manager's lot. | Open |
-| BE-004 | High | ParkingLot, Booking | A lot with paid bookings can be deleted, and its spots stay bookable. | Pending decision PD-05 |
-| BE-005 | High | Booking | A closed or unapproved lot can be booked through the API. | Open |
-| BE-006 | High | Gateway | The per-user rate limit is really per IP. | Open |
-| BE-007 | High | Auth | A deactivated account can keep getting new tokens. | Open |
-| BE-008 | High | Booking | An idempotency key can return another driver's booking. | Open |
-| BE-009 | Medium | Booking | Parallel requests with the same idempotency key return 500. | Open |
-| BE-010 | Medium | ParkingLot | The available-spot counter drifts when a manager saves the lot while bookings change. | Open |
+| BE-001 | Critical | Booking, Spot | A refused check-in still takes the spot and can block another driver who has paid. | Fixed |
+| BE-002 | Critical | ParkingLot | Lots cannot be created on a fresh database. | Fixed |
+| BE-003 | High | Spot | Any manager can add spots to another manager's lot. | Fixed |
+| BE-004 | High | ParkingLot, Booking | A lot with paid bookings can be deleted, and its spots stay bookable. | Partly fixed, rest pending PD-05 |
+| BE-005 | High | Booking | A closed or unapproved lot can be booked through the API. | Fixed |
+| BE-006 | High | Gateway | The per-user rate limit is really per IP. | Fixed |
+| BE-007 | High | Auth | A deactivated account can keep getting new tokens. | Fixed |
+| BE-008 | High | Booking | An idempotency key can return another driver's booking. | Fixed |
+| BE-009 | Medium | Booking | Parallel requests with the same idempotency key return 500. | Fixed |
+| BE-010 | Medium | ParkingLot | The available-spot counter drifts when a manager saves the lot while bookings change. | Fixed |
 | BE-011 | Medium | Booking, Payment | A free spot (price 0) can be booked but is always cancelled. | Pending decision PD-01 |
-| BE-012 | Medium | Booking, Spot | Checking in twice returns 500. | Open |
-| BE-013 | Medium | Spot, Vehicle, Auth | Duplicates return 500 instead of 409. | Open |
+| BE-012 | Medium | Booking, Spot | Checking in twice returns 500. | Fixed |
+| BE-013 | Medium | Spot, Vehicle, Auth | Duplicates return 500 instead of 409. | Fixed |
 | BE-014 | Medium | Vehicle, Booking | Deleting a vehicle promises to cancel its booking, but does not. | Pending decision PD-02 |
-| BE-015 | Medium | Auth | Login reveals the account state without a correct password. | Open |
+| BE-015 | Medium | Auth | Login reveals the account state without a correct password. | Fixed |
 | BE-016 | Medium | Booking | The same vehicle can be booked on two spots at the same time. | Pending decision PD-03 |
-| BE-017 | Medium | Auth | Google sign-in with a bad code returns 500. | Open |
-| BE-018 | Medium | Auth | The profile picture URL accepts `javascript:` and other schemes. | Open |
+| BE-017 | Medium | Auth | Google sign-in with a bad code returns 500. | Fixed |
+| BE-018 | Medium | Auth | The profile picture URL accepts `javascript:` and other schemes. | Fixed |
 | BE-019 | Medium | Spot, ParkingLot | `totalSpots` is not enforced, and availability starts from the declared total, not real spots. | Pending decision PD-06 |
-| BE-020 | Medium | Booking, Spot, Vehicle, ParkingLot, Notification | Packages with known vulnerabilities. | Open |
-| BE-021 | Low | Vehicle | `vehicleType` rejects the documented text values. | Open |
+| BE-020 | Medium | Booking, Spot, Vehicle, ParkingLot, Notification | Packages with known vulnerabilities. | Fixed |
+| BE-021 | Low | Vehicle | `vehicleType` rejects the documented text values. | Fixed |
 | BE-022 | Low | ParkingLot | An address that cannot be found returns 409, the docs say 400. | Pending decision PD-12 |
-| BE-023 | Low | ParkingLot | Nearby and search accept impossible values. | Open |
+| BE-023 | Low | ParkingLot | Nearby and search accept impossible values. | Fixed |
 | BE-024 | Low | ParkingLot | A closing time before the opening time is accepted. | Pending decision PD-04 |
-| BE-025 | Low | Booking | Cancel without a body returns 415 in a different format. | Open |
+| BE-025 | Low | Booking | Cancel without a body returns 415 in a different format. | Fixed |
 | BE-026 | Low | Payment | Any manager can read any payment. | Pending decision PD-07 |
 | BE-027 | Low | Gateway | A queued or refused payment request uses 2 general tokens. | No change planned |
 | BE-028 | Medium | Auth | An admin can delete their own account or another admin. | Pending decision PD-08 |
 | BE-029 | High | Booking | A confirmed booking whose driver never arrives holds the spot forever. | Pending decision PD-09 |
 | BE-030 | High | Payment, Booking | If RabbitMQ is unavailable when a payment is captured, the paid event is lost. | Pending decision PD-11 |
-| BE-031 | Medium | Auth | Google sign-in does not check that the email is verified. | Open |
-| BE-032 | Low | Auth | Manager approval is saved in two steps. | Open |
-| BE-033 | Low | Spot | Editing a spot, including its price, leaves no audit row. | Open |
-| BE-034 | Low | Repository | VS Code points to a solution that does not exist. | Open |
+| BE-031 | Medium | Auth | Google sign-in does not check that the email is verified. | Fixed |
+| BE-032 | Low | Auth | Manager approval is saved in two steps. | Fixed |
+| BE-033 | Low | Spot | Editing a spot, including its price, leaves no audit row. | Fixed |
+| BE-034 | Low | Repository | VS Code points to a solution that does not exist. | Fixed |
 | BE-035 | Low | ParkingLot | A migration that EF never runs. | No change planned |
 
 ## Details
@@ -64,8 +64,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 409 and no change to the spot.
 - **Actual:** The call is refused, but the spot becomes Occupied. The paying driver then cannot check in.
 - **Proposed solution:** Check the booking status first, send the booking id, let Spot refuse anyone but the holder, and make a repeat by the holder safe.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
 - **Branch:** `fix/booking-checkin-spot-holder`
 
 ### BE-002: Lots cannot be created on a fresh database.
@@ -78,8 +78,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 201.
 - **Actual:** 500 (PostgreSQL 23502) on every lot create in a new environment.
 - **Proposed solution:** New migration that drops the unused column only if it exists.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. The migrations were also run on an empty PostgreSQL database. Not live tested.
 - **Branch:** `fix/parkinglot-row-version-migration`
 
 ### BE-003: Any manager can add spots to another manager's lot.
@@ -92,8 +92,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 401 `You do not own this parking spot's lot.`, which is the documented ownership error for Spot.
 - **Actual:** 201, and the spot is bookable.
 - **Proposed solution:** Check ownership in both methods before anything is created.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (730 passed). Not live tested.
 - **Branch:** `fix/spot-manager-write-rules`
 
 ### BE-004: A lot with paid bookings can be deleted, and its spots stay bookable.
@@ -106,8 +106,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** No booking on a deleted lot. What happens to existing bookings needs a decision.
 - **Actual:** Lot is gone, the booking stays Confirmed, and new bookings are accepted.
 - **Proposed solution:** Part 1: refuse new bookings on a missing lot. Part 2: deletion policy, see PD-05.
-- **Fix status:** Pending decision PD-05
-- **Automated verification:** Not applicable yet
+- **Fix status:** Partly fixed, rest pending PD-05
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (734 passed). Not live tested.
 - **Branch:** `fix/booking-creation-lot-rules`
 
 ### BE-005: A closed or unapproved lot can be booked through the API.
@@ -120,8 +120,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 409.
 - **Actual:** 201.
 - **Proposed solution:** Check the lot before reserving the idempotency key.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (734 passed). Not live tested.
 - **Branch:** `fix/booking-creation-lot-rules`
 
 ### BE-006: The per-user rate limit is really per IP.
@@ -134,8 +134,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** One bucket per signed-in user.
 - **Actual:** One user can use up the limit of everyone behind the same IP.
 - **Proposed solution:** Use the user id claim, with separate prefixes for users and IPs.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (750 passed). Not live tested.
 - **Branch:** `fix/gateway-user-rate-limit`
 
 ### BE-007: A deactivated account can keep getting new tokens.
@@ -148,8 +148,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 401.
 - **Actual:** 200 with new tokens.
 - **Proposed solution:** Do both.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
 - **Branch:** `fix/auth-session-and-login`
 
 ### BE-008: An idempotency key can return another driver's booking.
@@ -162,8 +162,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** A key only ever replays the caller's own booking.
 - **Actual:** Driver 2 receives driver 1's booking.
 - **Proposed solution:** Look up by driver and key, and scope the Redis key. A key already used by someone else gives 409 with no details.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (737 passed). Not live tested.
 - **Branch:** `fix/booking-idempotency`
 
 ### BE-009: Parallel requests with the same idempotency key return 500.
@@ -176,8 +176,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** The same booking, or a clear 409 while the first request is running.
 - **Actual:** Mix of 201 and 500.
 - **Proposed solution:** Turn the unique violation into a replay, and free the Redis key when the insert fails.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (737 passed). Not live tested.
 - **Branch:** `fix/booking-idempotency`
 
 ### BE-010: The available-spot counter drifts when a manager saves the lot while bookings change.
@@ -190,8 +190,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Counter always matches.
 - **Actual:** Counter moved in 2 of 8 live-test rounds.
 - **Proposed solution:** Add the xmin concurrency token already used by Spot, Vehicle and Booking, and retry on conflict.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (727 passed). Includes a parallel update test on a real PostgreSQL database. Not live tested.
 - **Branch:** `fix/parkinglot-availability-counter`
 
 ### BE-011: A free spot (price 0) can be booked but is always cancelled.
@@ -218,8 +218,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 409.
 - **Actual:** 500.
 - **Proposed solution:** Map the conflict on both sides of the call.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
 - **Branch:** `fix/booking-checkin-spot-holder`
 
 ### BE-013: Duplicates return 500 instead of 409.
@@ -232,8 +232,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 409 with a clear message.
 - **Actual:** 500.
 - **Proposed solution:** Translate the unique violation in each repository.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (746 passed). Not live tested.
 - **Branch:** `fix/unique-conflict-responses`
 
 ### BE-014: Deleting a vehicle promises to cancel its booking, but does not.
@@ -260,8 +260,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** The same 401 as any wrong password.
 - **Actual:** "Pending admin approval" for a wrong password.
 - **Proposed solution:** Check the password first. The state messages stay for a correct password.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
 - **Branch:** `fix/auth-session-and-login`
 
 ### BE-016: The same vehicle can be booked on two spots at the same time.
@@ -288,8 +288,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 401.
 - **Actual:** 500.
 - **Proposed solution:** Treat a 4xx from Google as a refused sign-in. Outages stay server errors.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
 - **Branch:** `fix/auth-session-and-login`
 
 ### BE-018: The profile picture URL accepts `javascript:` and other schemes.
@@ -302,8 +302,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 422, http and https only.
 - **Actual:** 200.
 - **Proposed solution:** Check the scheme.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
 - **Branch:** `fix/request-validation-gaps`
 
 ### BE-019: `totalSpots` is not enforced, and availability starts from the declared total, not real spots.
@@ -330,8 +330,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** No known vulnerable packages.
 - **Actual:** NuGet audit warnings.
 - **Proposed solution:** AutoMapper 16.3.0 and MailKit 4.16.0, the first fixed versions in the same major line.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
 - **Branch:** `chore/security-package-updates`
 
 ### BE-021: `vehicleType` rejects the documented text values.
@@ -344,8 +344,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Text accepted, numbers still accepted.
 - **Actual:** 422 that shows an internal type name.
 - **Proposed solution:** Add the same converter as Spot.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
 - **Branch:** `fix/request-validation-gaps`
 
 ### BE-022: An address that cannot be found returns 409, the docs say 400.
@@ -372,8 +372,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 422.
 - **Actual:** 200 with an empty list, or 500.
 - **Proposed solution:** Run the existing validators, and require latitude and longitude.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
 - **Branch:** `fix/request-validation-gaps`
 
 ### BE-024: A closing time before the opening time is accepted.
@@ -400,8 +400,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Cancel works, the reason is optional.
 - **Actual:** 415.
 - **Proposed solution:** Allow an empty body, as lot rejection already does.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
 - **Branch:** `fix/request-validation-gaps`
 
 ### BE-026: Any manager can read any payment.
@@ -484,8 +484,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** 401 unless Google says the email is verified.
 - **Actual:** An unverified Google email could open an existing account.
 - **Proposed solution:** Read the flag and refuse. Found by reading the code.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
 - **Branch:** `fix/auth-session-and-login`
 
 ### BE-032: Manager approval is saved in two steps.
@@ -498,8 +498,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Both changes or neither.
 - **Actual:** Stuck account after a database error.
 - **Proposed solution:** Change both before the first save. Both repositories share one DbContext, so one save commits both.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
 - **Branch:** `fix/auth-session-and-login`
 
 ### BE-033: Editing a spot, including its price, leaves no audit row.
@@ -512,8 +512,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** Audit row with before and after.
 - **Actual:** No trace of the change.
 - **Proposed solution:** Write an `UPDATE_SPOT` audit row.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (730 passed). Not live tested.
 - **Branch:** `fix/spot-manager-write-rules`
 
 ### BE-034: VS Code points to a solution that does not exist.
@@ -526,8 +526,8 @@ Sources: the live test of 23 December 2026 (`docs/live-test-report.md` in the fr
 - **Expected:** `ParkEase.sln`.
 - **Actual:** The editor cannot load the solution.
 - **Proposed solution:** Correct the name.
-- **Fix status:** Open
-- **Automated verification:** Not applicable yet
+- **Fix status:** Fixed
+- **Automated verification:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
 - **Branch:** `chore/security-package-updates`
 
 ### BE-035: A migration that EF never runs.

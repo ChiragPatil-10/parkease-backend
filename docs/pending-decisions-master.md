@@ -18,6 +18,9 @@ Nothing below has been implemented. Reply with the ID and the option you want, f
 | PD-11 | BE-030 | Backend | A paid booking can be cancelled when RabbitMQ is down at the wrong moment. | Outbox in Payment first, then the others. |
 | PD-12 | BE-022 | Backend | Code and docs disagree. | Change the code to 400. |
 | PD-13 | None | Backend | You asked for an October timeline with at least seven days between services. | Keep the real dates. |
+| PD-14 | FE-018 | Backend and frontend | The frontend cannot tell the two apart and logs the manager out. | Answer 403. |
+| PD-15 | FE-019 | Frontend | The driver types name, email and phone again. | Fill them if your privacy text covers it. |
+| PD-16 | FE-020 | Frontend | Drivers may think the markers are real lots. | Remove the markers now, add a real map later. |
 
 ## PD-01
 
@@ -271,3 +274,61 @@ Nothing below has been implemented. Reply with the ID and the option you want, f
 |---|---|---|
 | 1. Keep the real dates | Honest and simple | History looks short |
 | 2. Reconstruct dates from evidence you provide | Shows older work | Needs your explicit approval and proof, and new commits are still reconstructions |
+
+## PD-14
+
+- **Related bug:** FE-018
+- **Area:** Backend and frontend
+- **Service or module:** ParkingLot, Spot, Vehicle, manager pages
+- **Affected file and functionality:** Exception middleware of the three services, 401 handling in the pages
+- **Current behaviour:** "Not the owner" answers 401, the same as an expired session.
+- **Problem:** The frontend cannot tell the two apart and logs the manager out.
+- **Why a decision is needed:** The 401 is written in the API docs, so changing it changes the contract.
+- **Recommended approach:** Answer 403.
+- **Dependencies and impact:** Three services, their docs and tests, and the manager pages.
+- **Blocks other fixes:** No
+- **Status:** Pending My Decision
+
+| Option | Pros | Cons |
+|---|---|---|
+| 1. Answer 403 for "not the owner" | Correct meaning, no guessing in the frontend | Contract change in three services, frontend must handle 403 |
+| 2. Keep 401 | No work | Managers can be logged out by mistake |
+
+## PD-15
+
+- **Related bug:** FE-019
+- **Area:** Frontend
+- **Service or module:** Payment window
+- **Affected file and functionality:** `PaymentCheckoutService.openCheckout`
+- **Current behaviour:** Razorpay opens with empty contact fields.
+- **Problem:** The driver types name, email and phone again.
+- **Why a decision is needed:** Filling them sends personal data to Razorpay before the driver enters it.
+- **Recommended approach:** Fill them if your privacy text covers it.
+- **Dependencies and impact:** One service and one test.
+- **Blocks other fixes:** No
+- **Status:** Pending My Decision
+
+| Option | Pros | Cons |
+|---|---|---|
+| 1. Fill name, email and phone | Faster payment | Personal data goes to Razorpay every time the window opens |
+| 2. Keep them empty | Most private | More typing |
+
+## PD-16
+
+- **Related bug:** FE-020
+- **Area:** Frontend
+- **Service or module:** Find lots
+- **Affected file and functionality:** `MAP_MARKERS`, `driver-lots.html`
+- **Current behaviour:** The map area is a drawing with three fixed markers.
+- **Problem:** Drivers may think the markers are real lots.
+- **Why a decision is needed:** A real map needs a provider, a key and perhaps a cost.
+- **Recommended approach:** Remove the markers now, add a real map later.
+- **Dependencies and impact:** Layout of the page. A colour token is needed if the area stays.
+- **Blocks other fixes:** No
+- **Status:** Pending My Decision
+
+| Option | Pros | Cons |
+|---|---|---|
+| 1. Use a real map | Useful feature | New dependency and key |
+| 2. Remove the map area until then | Honest, small change | Differs from the design |
+| 3. Keep the drawing | No work | Misleading |

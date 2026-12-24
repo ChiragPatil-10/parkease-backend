@@ -1,0 +1,526 @@
+# Deferred live testing
+
+40 tests for the backend and the frontend. **None has been run.** Start only when you decide to. Frontend tests need the frontend branches merged first.
+
+| Test | Bug | Module | Result |
+|---|---|---|---|
+| LT-01 | BE-001 | Booking, Spot | Not run |
+| LT-02 | BE-002 | ParkingLot | Not run |
+| LT-03 | BE-003 | Spot | Not run |
+| LT-04 | BE-004 | ParkingLot, Booking | Not run |
+| LT-05 | BE-005 | Booking | Not run |
+| LT-06 | BE-006 | Gateway | Not run |
+| LT-07 | BE-007 | Auth | Not run |
+| LT-08 | BE-008 | Booking | Not run |
+| LT-09 | BE-009 | Booking | Not run |
+| LT-10 | BE-010 | ParkingLot | Not run |
+| LT-11 | BE-012 | Booking, Spot | Not run |
+| LT-12 | BE-013 | Spot, Vehicle, Auth | Not run |
+| LT-13 | BE-015 | Auth | Not run |
+| LT-14 | BE-017 | Auth | Not run |
+| LT-15 | BE-018 | Auth | Not run |
+| LT-16 | BE-020 | Booking, Spot, Vehicle, ParkingLot, Notification | Not run |
+| LT-17 | BE-021 | Vehicle | Not run |
+| LT-18 | BE-023 | ParkingLot | Not run |
+| LT-19 | BE-025 | Booking | Not run |
+| LT-20 | BE-031 | Auth | Not run |
+| LT-21 | BE-032 | Auth | Not run |
+| LT-22 | BE-033 | Spot | Not run |
+| LT-23 | BE-034 | Repository | Not run |
+| LT-24 | FE-001 | Find lots (driver) | Not run |
+| LT-25 | FE-002 | My Lots (manager) | Not run |
+| LT-26 | FE-003 | Lot detail (driver) | Not run |
+| LT-27 | FE-004 | Bulk create spots (manager) | Not run |
+| LT-28 | FE-005 | Spots (manager) | Not run |
+| LT-29 | FE-006 | Booking detail (driver) | Not run |
+| LT-30 | FE-007 | Lot detail, Spots | Not run |
+| LT-31 | FE-008 | Create and edit lot (manager) | Not run |
+| LT-32 | FE-009 | All pages | Not run |
+| LT-33 | FE-010 | Spots (manager) | Not run |
+| LT-34 | FE-011 | Spots (manager) | Not run |
+| LT-35 | FE-012 | Find lots (driver) | Not run |
+| LT-36 | FE-013 | Approval queue (admin) | Not run |
+| LT-37 | FE-014 | Booking review (driver) | Not run |
+| LT-38 | FE-015 | 13 pages and dialogs with error boxes, Find lots | Not run |
+| LT-39 | FE-016 | Register driver, Register manager | Not run |
+| LT-40 | FE-017 | Find lots, Lot detail | Not run |
+
+## LT-01: BE-001
+
+- **Module:** Booking, Spot
+- **Branch and commit:** `fix/booking-checkin-spot-holder`, e7dfeb1, merged as e8065a7
+- **Original issue:** A refused check-in still takes the spot and can block another driver who has paid.
+- **Changes made:** Check the booking status first, send the booking id, let Spot refuse anyone but the holder, and make a repeat by the holder safe.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Driver A holds a confirmed booking on a spot. Driver B has a booking on the same spot that is cancelled or already finished. Driver B calls check-in, then driver A checks in.
+- **Expected result:** B gets 409, the spot does not change, A checks in.
+- **Actual result:** Not run
+
+## LT-02: BE-002
+
+- **Module:** ParkingLot
+- **Branch and commit:** `fix/parkinglot-row-version-migration`, ffd73c8, merged as b7c79b8
+- **Original issue:** Lots cannot be created on a fresh database.
+- **Changes made:** New migration that drops the unused column only if it exists.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge. The migrations were also run on an empty PostgreSQL database. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Start ParkingLot on an empty database and create a lot.
+- **Expected result:** 201.
+- **Actual result:** Not run
+
+## LT-03: BE-003
+
+- **Module:** Spot
+- **Branch and commit:** `fix/spot-manager-write-rules`, 800ed11, merged as adde6e7
+- **Original issue:** Any manager can add spots to another manager's lot.
+- **Changes made:** Check ownership in both methods before anything is created.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (730 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Manager B adds one spot, then a bulk list, to manager A's lot.
+- **Expected result:** 401 both times, no spot created.
+- **Actual result:** Not run
+
+## LT-04: BE-004
+
+- **Module:** ParkingLot, Booking
+- **Branch and commit:** `fix/booking-creation-lot-rules`, a7f1b3a, merged as 5e01604
+- **Original issue:** A lot with paid bookings can be deleted, and its spots stay bookable.
+- **Changes made:** Part 1: refuse new bookings on a missing lot. Part 2: deletion policy, see PD-05.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (734 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Delete a lot, then book one of its spots through the API.
+- **Expected result:** 404, no booking.
+- **Actual result:** Not run
+
+## LT-05: BE-005
+
+- **Module:** Booking
+- **Branch and commit:** `fix/booking-creation-lot-rules`, a7f1b3a, merged as 5e01604
+- **Original issue:** A closed or unapproved lot can be booked through the API.
+- **Changes made:** Check the lot before reserving the idempotency key.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (734 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Book a spot in a closed lot, then in an unapproved lot.
+- **Expected result:** 409 both times.
+- **Actual result:** Not run
+
+## LT-06: BE-006
+
+- **Module:** Gateway
+- **Branch and commit:** `fix/gateway-user-rate-limit`, 1d2c1cd, merged as c5976b1
+- **Original issue:** The per-user rate limit is really per IP.
+- **Changes made:** Use the user id claim, with separate prefixes for users and IPs.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (750 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Two signed-in users on the same network. User A sends requests until 429, then user B sends one.
+- **Expected result:** User B is served.
+- **Actual result:** Not run
+
+## LT-07: BE-007
+
+- **Module:** Auth
+- **Branch and commit:** `fix/auth-session-and-login`, 4e1c072, merged as e70f475
+- **Original issue:** A deactivated account can keep getting new tokens.
+- **Changes made:** Do both.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Log in, suspend the user as admin, then refresh the token.
+- **Expected result:** 401.
+- **Actual result:** Not run
+
+## LT-08: BE-008
+
+- **Module:** Booking
+- **Branch and commit:** `fix/booking-idempotency`, 3b0f24b, merged as 185c63e
+- **Original issue:** An idempotency key can return another driver's booking.
+- **Changes made:** Look up by driver and key, and scope the Redis key. A key already used by someone else gives 409 with no details.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (737 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Driver 1 books with a key. Driver 2 sends the same key.
+- **Expected result:** 409 with no details of driver 1's booking.
+- **Actual result:** Not run
+
+## LT-09: BE-009
+
+- **Module:** Booking
+- **Branch and commit:** `fix/booking-idempotency`, 3b0f24b, merged as 185c63e
+- **Original issue:** Parallel requests with the same idempotency key return 500.
+- **Changes made:** Turn the unique violation into a replay, and free the Redis key when the insert fails.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (737 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Send five identical booking requests with one key at the same time.
+- **Expected result:** One booking. No 500.
+- **Actual result:** Not run
+
+## LT-10: BE-010
+
+- **Module:** ParkingLot
+- **Branch and commit:** `fix/parkinglot-availability-counter`, 9b89d79, merged as 8692460
+- **Original issue:** The available-spot counter drifts when a manager saves the lot while bookings change.
+- **Changes made:** Add the xmin concurrency token already used by Spot, Vehicle and Booking, and retry on conflict.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (727 passed). Includes a parallel update test on a real PostgreSQL database. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Save a lot repeatedly while bookings are made and cancelled on it. Compare the counter with the free spots.
+- **Expected result:** They match.
+- **Actual result:** Not run
+
+## LT-11: BE-012
+
+- **Module:** Booking, Spot
+- **Branch and commit:** `fix/booking-checkin-spot-holder`, e7dfeb1, merged as e8065a7
+- **Original issue:** Checking in twice returns 500.
+- **Changes made:** Map the conflict on both sides of the call.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Check in twice on the same booking.
+- **Expected result:** Second call gives 409.
+- **Actual result:** Not run
+
+## LT-12: BE-013
+
+- **Module:** Spot, Vehicle, Auth
+- **Branch and commit:** `fix/unique-conflict-responses`, 6813698, merged as 4e2ca2d
+- **Original issue:** Duplicates return 500 instead of 409.
+- **Changes made:** Translate the unique violation in each repository.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (746 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Send the same new spot, plate or email twice at the same moment.
+- **Expected result:** One 201 and one 409.
+- **Actual result:** Not run
+
+## LT-13: BE-015
+
+- **Module:** Auth
+- **Branch and commit:** `fix/auth-session-and-login`, 4e1c072, merged as e70f475
+- **Original issue:** Login reveals the account state without a correct password.
+- **Changes made:** Check the password first. The state messages stay for a correct password.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Log in to a pending manager account with a wrong password, then with the right one.
+- **Expected result:** Plain 401 first, then the pending message.
+- **Actual result:** Not run
+
+## LT-14: BE-017
+
+- **Module:** Auth
+- **Branch and commit:** `fix/auth-session-and-login`, 4e1c072, merged as e70f475
+- **Original issue:** Google sign-in with a bad code returns 500.
+- **Changes made:** Treat a 4xx from Google as a refused sign-in. Outages stay server errors.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Send a made-up code to the Google sign-in endpoint.
+- **Expected result:** 401.
+- **Actual result:** Not run
+
+## LT-15: BE-018
+
+- **Module:** Auth
+- **Branch and commit:** `fix/request-validation-gaps`, 338716c, merged as 4490fc1
+- **Original issue:** The profile picture URL accepts `javascript:` and other schemes.
+- **Changes made:** Check the scheme.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Save a profile picture URL that starts with `javascript:`.
+- **Expected result:** 422.
+- **Actual result:** Not run
+
+## LT-16: BE-020
+
+- **Module:** Booking, Spot, Vehicle, ParkingLot, Notification
+- **Branch and commit:** `chore/security-package-updates`, 847d844, merged as 9e0666d
+- **Original issue:** Packages with known vulnerabilities.
+- **Changes made:** AutoMapper 16.3.0 and MailKit 4.16.0, the first fixed versions in the same major line.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Trigger one email and open pages that list lots and bookings.
+- **Expected result:** Email arrives, data is unchanged.
+- **Actual result:** Not run
+
+## LT-17: BE-021
+
+- **Module:** Vehicle
+- **Branch and commit:** `fix/request-validation-gaps`, 338716c, merged as 4490fc1
+- **Original issue:** `vehicleType` rejects the documented text values.
+- **Changes made:** Add the same converter as Spot.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Add a vehicle with `"FourWheeler"`, then one with `1`.
+- **Expected result:** 201 both times.
+- **Actual result:** Not run
+
+## LT-18: BE-023
+
+- **Module:** ParkingLot
+- **Branch and commit:** `fix/request-validation-gaps`, 338716c, merged as 4490fc1
+- **Original issue:** Nearby and search accept impossible values.
+- **Changes made:** Run the existing validators, and require latitude and longitude.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Search nearby with latitude 200, then with no latitude.
+- **Expected result:** 422 both times.
+- **Actual result:** Not run
+
+## LT-19: BE-025
+
+- **Module:** Booking
+- **Branch and commit:** `fix/request-validation-gaps`, 338716c, merged as 4490fc1
+- **Original issue:** Cancel without a body returns 415 in a different format.
+- **Changes made:** Allow an empty body, as lot rejection already does.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Cancel a booking with no request body.
+- **Expected result:** The booking is cancelled.
+- **Actual result:** Not run
+
+## LT-20: BE-031
+
+- **Module:** Auth
+- **Branch and commit:** `fix/auth-session-and-login`, 4e1c072, merged as e70f475
+- **Original issue:** Google sign-in does not check that the email is verified.
+- **Changes made:** Read the flag and refuse. Found by reading the code.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Sign in with a Google account whose email is not verified.
+- **Expected result:** 401.
+- **Actual result:** Not run
+
+## LT-21: BE-032
+
+- **Module:** Auth
+- **Branch and commit:** `fix/auth-session-and-login`, 4e1c072, merged as e70f475
+- **Original issue:** Manager approval is saved in two steps.
+- **Changes made:** Change both before the first save. Both repositories share one DbContext, so one save commits both.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (760 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Approve a manager application, then log in as that manager.
+- **Expected result:** Login works, the application shows Approved.
+- **Actual result:** Not run
+
+## LT-22: BE-033
+
+- **Module:** Spot
+- **Branch and commit:** `fix/spot-manager-write-rules`, 800ed11, merged as adde6e7
+- **Original issue:** Editing a spot, including its price, leaves no audit row.
+- **Changes made:** Write an `UPDATE_SPOT` audit row.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (730 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Change a spot's price and look at the audit table.
+- **Expected result:** An `UPDATE_SPOT` row with old and new values.
+- **Actual result:** Not run
+
+## LT-23: BE-034
+
+- **Module:** Repository
+- **Branch and commit:** `chore/security-package-updates`, 847d844, merged as 9e0666d
+- **Original issue:** VS Code points to a solution that does not exist.
+- **Changes made:** Correct the name.
+- **Verification so far:** Passed. Build and all 7 test projects ran on the branch before the merge (784 passed). Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open the backend folder in VS Code.
+- **Expected result:** `ParkEase.sln` loads.
+- **Actual result:** Not run
+
+## LT-24: FE-001
+
+- **Module:** Find lots (driver)
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Original issue:** City results and the location banner are squeezed on phones.
+- **Changes made:** One column on phones, two from `sm`, three from `lg`. The banner stacks below `sm`.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open Find lots at 375 px without location access and search a city.
+- **Expected result:** One card per row, banner text is readable.
+- **Actual result:** Not run
+
+## LT-25: FE-002
+
+- **Module:** My Lots (manager)
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Original issue:** Lot buttons run past the card on phones.
+- **Changes made:** Stop shrinking only from `sm` upwards.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open My Lots at 375 px with an approved lot.
+- **Expected result:** Buttons stay inside the card.
+- **Actual result:** Not run
+
+## LT-26: FE-003
+
+- **Module:** Lot detail (driver)
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Original issue:** The vehicle dropdown is wider than the summary card.
+- **Changes made:** Add `min-w-0` to the value cell.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** As a driver with two cars, open a lot at 375 px.
+- **Expected result:** The dropdown stays inside the card.
+- **Actual result:** Not run
+
+## LT-27: FE-004
+
+- **Module:** Bulk create spots (manager)
+- **Branch and commit:** `fix/bulk-create-dropdowns`, 7d0855b, frontend repository, not merged
+- **Original issue:** The vehicle type dropdown can show a different value from the one that is sent.
+- **Changes made:** Mark the chosen option with `[selected]`.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open bulk create, enter a number and price, and create without touching the dropdowns.
+- **Expected result:** The page shows Four Wheeler and the saved spot is Four Wheeler.
+- **Actual result:** Not run
+
+## LT-28: FE-005
+
+- **Module:** Spots (manager)
+- **Branch and commit:** `fix/manager-spots-lot-selection`, 426ea9b, frontend repository, not merged
+- **Original issue:** After bulk create the page opens the first lot, not the one just edited.
+- **Changes made:** Read `?lotId=` and send it from bulk create.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** With two lots, bulk create spots in the second one. Repeat with Cancel.
+- **Expected result:** The second lot opens.
+- **Actual result:** Not run
+
+## LT-29: FE-006
+
+- **Module:** Booking detail (driver)
+- **Branch and commit:** `fix/pending-booking-refresh`, 873c705, frontend repository, not merged
+- **Original issue:** A booking that waits for payment never updates by itself.
+- **Changes made:** Read the booking again every 10 seconds while it is Pending, except while the driver is paying or cancelling.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Leave a Pending booking open until its payment time ends.
+- **Expected result:** It changes to Cancelled without a reload.
+- **Actual result:** Not run
+
+## LT-30: FE-007
+
+- **Module:** Lot detail, Spots
+- **Branch and commit:** `fix/text-contrast`, a7380fb, frontend repository, not merged
+- **Original issue:** White spot numbers are hard to read on the coloured tiles.
+- **Changes made:** Use the existing `ink` colour: 7.83:1, 9.88:1 and 4.56:1.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Look at available, reserved and occupied tiles in both grids.
+- **Expected result:** All numbers are easy to read.
+- **Actual result:** Not run
+
+## LT-31: FE-008
+
+- **Module:** Create and edit lot (manager)
+- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, not merged
+- **Original issue:** A design label is shown above the page.
+- **Changes made:** Remove it.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open Create lot.
+- **Expected result:** No design label at the top.
+- **Actual result:** Not run
+
+## LT-32: FE-009
+
+- **Module:** All pages
+- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, not merged
+- **Original issue:** The browser tab says "ParkeaseFrontend".
+- **Changes made:** Change the title.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Look at the browser tab.
+- **Expected result:** ParkEase.
+- **Actual result:** Not run
+
+## LT-33: FE-010
+
+- **Module:** Spots (manager)
+- **Branch and commit:** `fix/manager-spots-lot-selection`, 426ea9b, frontend repository, not merged
+- **Original issue:** Another lot's spots can appear after switching lots.
+- **Changes made:** Ignore old answers, clear the grid on a switch, and hide the empty text after an error.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** On a slow connection, switch quickly between two lots.
+- **Expected result:** The grid always belongs to the selected lot.
+- **Actual result:** Not run
+
+## LT-34: FE-011
+
+- **Module:** Spots (manager)
+- **Branch and commit:** `fix/phone-layout`, 9f47523, frontend repository, not merged
+- **Original issue:** Spot tiles are too narrow on phones.
+- **Changes made:** Four columns on phones, eight from `sm`.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open Spots at 375 px.
+- **Expected result:** Numbers fit inside the tiles.
+- **Actual result:** Not run
+
+## LT-35: FE-012
+
+- **Module:** Find lots (driver)
+- **Branch and commit:** `fix/location-timeout`, e466765, frontend repository, not merged
+- **Original issue:** The page can stay on "Checking location access" forever.
+- **Changes made:** Add a 10 second limit. The existing fallback then runs.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Allow location in the browser but turn it off in the system, then open Find lots.
+- **Expected result:** City search appears after about 10 seconds.
+- **Actual result:** Not run
+
+## LT-36: FE-013
+
+- **Module:** Approval queue (admin)
+- **Branch and commit:** `fix/approval-queue-last-page`, e24454f, frontend repository, not merged
+- **Original issue:** The queue looks empty after the last item on a later page is handled.
+- **Changes made:** Load the last page instead, as the users and lots pages already do.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** With 11 pending applications, open page 2 and approve the only one there.
+- **Expected result:** Page 1 opens with the other 10.
+- **Actual result:** Not run
+
+## LT-37: FE-014
+
+- **Module:** Booking review (driver)
+- **Branch and commit:** `fix/show-refusal-reasons`, 8d598b5, frontend repository, not merged
+- **Original issue:** The reason for a refused booking is hidden.
+- **Changes made:** Show the 409 message and a link back to the spots.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open booking review, close the lot as manager, then press Pay.
+- **Expected result:** "This parking lot is closed." and a link back.
+- **Actual result:** Not run
+
+## LT-38: FE-015
+
+- **Module:** 13 pages and dialogs with error boxes, Find lots
+- **Branch and commit:** `fix/text-contrast`, a7380fb, frontend repository, not merged
+- **Original issue:** Some error and status text is below AA contrast.
+- **Changes made:** Red 700 (5.88:1) and green 700 (4.94:1).
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Cause an error message on login and on My Lots.
+- **Expected result:** Darker red text, easy to read.
+- **Actual result:** Not run
+
+## LT-39: FE-016
+
+- **Module:** Register driver, Register manager
+- **Branch and commit:** `fix/show-refusal-reasons`, 8d598b5, frontend repository, not merged
+- **Original issue:** A refused registration only says "Validation failed."
+- **Changes made:** Show the first field message.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Register with a name longer than 100 characters.
+- **Expected result:** The message says the name is too long.
+- **Actual result:** Not run
+
+## LT-40: FE-017
+
+- **Module:** Find lots, Lot detail
+- **Branch and commit:** `fix/ui-wording`, 49fa98f, frontend repository, not merged
+- **Original issue:** Wrong plural for one item.
+- **Changes made:** Choose the word by the count.
+- **Verification so far:** Type check of code, templates and tests passed. Unit tests were written but not run (Node version).
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Search a city with one lot. Set the duration to 1 hour.
+- **Expected result:** "1 LOT IN" and "1 hr".
+- **Actual result:** Not run
