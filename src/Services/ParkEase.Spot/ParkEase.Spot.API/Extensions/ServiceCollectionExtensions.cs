@@ -59,6 +59,7 @@ public static class ServiceCollectionExtensions
 
         // ── 5. Application service ─────────────────────────────────────────
         services.AddScoped<ISpotService, SpotService>();
+        services.AddHostedService<ParkEase.Spot.Infrastructure.Background.LotCountSync>();
 
         // ── 6. MassTransit + RabbitMQ ─────────────────────────────────────
         // Publisher only — no consumers in Spot Service.

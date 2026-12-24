@@ -25,4 +25,6 @@ public interface IParkingLotService
     // Availability
     Task<int> DecrementAvailableAsync(Guid lotId, CancellationToken ct = default);
     Task<int> IncrementAvailableAsync(Guid lotId, CancellationToken ct = default);
+    /// <summary>Stores the counts the Spot service reports. Sending the same counts again changes nothing.</summary>
+    Task<int> SetSpotCountsAsync(Guid lotId, int total, int available, CancellationToken ct = default);
 }

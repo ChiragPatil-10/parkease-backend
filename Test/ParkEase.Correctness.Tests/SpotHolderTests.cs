@@ -35,23 +35,13 @@ public class SpotHolderTests
         public Task<LotDto?> GetLotAsync(Guid lotId, CancellationToken ct = default) =>
             Task.FromResult<LotDto?>(null);
 
-        public Task DecrementAvailableAsync(Guid lotId, CancellationToken ct = default)
+        public Task SetSpotCountsAsync(Guid lotId, int total, int available, CancellationToken ct = default)
         {
-            Decrements++;
             TokenCancelledAtCall.Add(ct.IsCancellationRequested);
             ct.ThrowIfCancellationRequested();
-            if (Available <= 0) throw new InvalidOperationException("No available spots.");
-            Available--;
-            return Task.CompletedTask;
-        }
-
-        public Task IncrementAvailableAsync(Guid lotId, CancellationToken ct = default)
-        {
-            Increments++;
-            TokenCancelledAtCall.Add(ct.IsCancellationRequested);
-            ct.ThrowIfCancellationRequested();
-            if (Available >= TotalSpots) throw new InvalidOperationException("Available spots already at maximum.");
-            Available++;
+            if (available < Available) Decrements++;
+            if (available > Available) Increments++;
+            Available = available;
             return Task.CompletedTask;
         }
     }
@@ -91,6 +81,8 @@ public class SpotHolderTests
 
         var repo = new Mock<ISpotRepository>();
         repo.Setup(r => r.GetByIdAsync(_spot.SpotId, It.IsAny<CancellationToken>())).ReturnsAsync(_spot);
+        repo.Setup(r => r.GetCountsAsync(LotId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new SpotCounts(TotalSpots, _spot.Status == SpotStatus.Available ? TotalSpots : TotalSpots - 1));
 
         var mapper = new MapperConfiguration(
             cfg => cfg.AddProfile<SpotProfile>(), NullLoggerFactory.Instance).CreateMapper();
@@ -416,7 +408,7 @@ public class SpotHolderTests
     public async Task Reserve_ALotUpdateFailure_StaysBestEffort_TheSpotIsStillReserved()
     {
         var failing = new Mock<ILotServiceClient>();
-        failing.Setup(l => l.DecrementAvailableAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        failing.Setup(l => l.SetSpotCountsAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
                .ThrowsAsync(new InvalidOperationException("lot down"));
         var repo = new Mock<ISpotRepository>();
         repo.Setup(r => r.GetByIdAsync(_spot.SpotId, It.IsAny<CancellationToken>())).ReturnsAsync(_spot);

@@ -7,7 +7,7 @@ public sealed record CreateLotRequest(
     string   Name,
     string   Address,         // "123 MG Road, Bangalore, India"
     string   City,
-    int      TotalSpots,
+    int?     TotalSpots,      // optional: a plan. The real number comes from the spots that are added.
     decimal  MinPricePerHour,
     decimal  MaxPricePerHour,
     TimeOnly OpenTime,

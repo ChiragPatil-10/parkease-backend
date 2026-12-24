@@ -51,15 +51,21 @@ public sealed class LotServiceClient : ILotServiceClient
         }
     }
 
-    public async Task DecrementAvailableAsync(Guid lotId, CancellationToken ct = default)
+    public async Task SetSpotCountsAsync(Guid lotId, int total, int available, CancellationToken ct = default)
     {
-        var request = new LotAvailabilityRequest { LotId = lotId.ToString() };
-        await _grpc.DecrementAvailableAsync(request, cancellationToken: ct);
-    }
-
-    public async Task IncrementAvailableAsync(Guid lotId, CancellationToken ct = default)
-    {
-        var request = new LotAvailabilityRequest { LotId = lotId.ToString() };
-        await _grpc.IncrementAvailableAsync(request, cancellationToken: ct);
+        var request = new SetSpotCountsRequest
+        {
+            LotId          = lotId.ToString(),
+            TotalSpots     = total,
+            AvailableSpots = available
+        };
+        try
+        {
+            await _grpc.SetSpotCountsAsync(request, cancellationToken: ct);
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        {
+            _logger.LogInformation("Lot {LotId} no longer exists, so its spot counts were not updated.", lotId);
+        }
     }
 }

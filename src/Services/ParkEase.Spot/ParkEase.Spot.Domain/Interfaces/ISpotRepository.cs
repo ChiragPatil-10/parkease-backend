@@ -15,6 +15,10 @@ public interface ISpotRepository
         bool?        isHandicapped,
         CancellationToken ct = default);
     Task<int> GetAvailableCountAsync(Guid lotId, CancellationToken ct = default);
+    /// <summary>Counted in one query, so the two numbers belong together.</summary>
+    Task<SpotCounts> GetCountsAsync(Guid lotId, CancellationToken ct = default);
+    /// <summary>Every lot that has at least one spot.</summary>
+    Task<IReadOnlyList<Guid>> GetLotIdsAsync(CancellationToken ct = default);
     Task AddAsync(ParkingSpot spot, CancellationToken ct = default);
     Task AddRangeAsync(IEnumerable<ParkingSpot> spots, CancellationToken ct = default);
     Task UpdateAsync(ParkingSpot spot, CancellationToken ct = default);

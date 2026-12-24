@@ -6,9 +6,13 @@ namespace ParkEase.Correctness.Tests;
 [TestFixture]
 public class ParkingLotCounterBoundsTests
 {
-    private static ParkingLotEntity NewLot(int totalSpots) =>
-        ParkingLotEntity.Create("Lot", "1 Main St", "Pune", 18.5, 73.8, totalSpots,
+    private static ParkingLotEntity NewLot(int totalSpots)
+    {
+        var lot = ParkingLotEntity.Create("Lot", "1 Main St", "Pune", 18.5, 73.8, totalSpots,
             10m, 50m, new TimeOnly(6, 0), new TimeOnly(22, 0), Guid.NewGuid());
+        lot.SetSpotCounts(totalSpots, totalSpots);
+        return lot;
+    }
 
     [Test]
     public void Decrement_NeverGoesBelowZero()

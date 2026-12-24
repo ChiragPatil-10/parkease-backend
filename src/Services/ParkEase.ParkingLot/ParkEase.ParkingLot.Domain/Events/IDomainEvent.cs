@@ -33,5 +33,5 @@ public sealed record LotAvailabilityUpdatedEvent(
     Guid     LotId,
     int      AvailableSpots,
     int      TotalSpots,
-    string   ChangeType,   // "DECREMENT" | "INCREMENT"
+    string   ChangeType,   // "DECREMENT" | "INCREMENT" | "TOTAL" (only the number of spots changed)
     DateTime OccurredAt) : IDomainEvent;

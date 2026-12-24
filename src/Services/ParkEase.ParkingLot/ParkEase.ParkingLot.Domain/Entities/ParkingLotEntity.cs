@@ -11,8 +11,11 @@ public class ParkingLotEntity
     public double   Latitude        { get; private set; }
     public double   Longitude       { get; private set; }
     public string?  Description     { get; private set; }
+    /// <summary>How many spots really exist and how many are free. Both are reported by the Spot service.</summary>
     public int      TotalSpots      { get; private set; }
     public int      AvailableSpots  { get; private set; }
+    /// <summary>The number of spots the manager typed for the lot, if any. Informational only.</summary>
+    public int?     PlannedSpots    { get; private set; }
     public decimal  MinPricePerHour { get; private set; }
     public decimal  MaxPricePerHour { get; private set; }
     public TimeOnly OpenTime        { get; private set; }
@@ -39,7 +42,7 @@ public class ParkingLotEntity
         string   city,
         double   latitude,
         double   longitude,
-        int      totalSpots,
+        int?     plannedSpots,
         decimal  minPricePerHour,
         decimal  maxPricePerHour,
         TimeOnly openTime,
@@ -50,7 +53,7 @@ public class ParkingLotEntity
         if (string.IsNullOrWhiteSpace(name))         throw new ArgumentException("Name is required.");
         if (string.IsNullOrWhiteSpace(address))      throw new ArgumentException("Address is required.");
         if (string.IsNullOrWhiteSpace(city))         throw new ArgumentException("City is required.");
-        if (totalSpots <= 0)                         throw new ArgumentException("Total spots must be > 0.");
+        if (plannedSpots <= 0)                       throw new ArgumentException("Total spots must be > 0.");
         if (minPricePerHour <= 0)                    throw new ArgumentException("Min price must be greater than 0.");
         if (maxPricePerHour < minPricePerHour)       throw new ArgumentException("Max price must be >= min price.");
         if (openTime == closeTime)                   throw new ArgumentException(SameTimesMessage);
@@ -65,8 +68,9 @@ public class ParkingLotEntity
             City            = city.Trim().ToLowerInvariant(),
             Latitude        = latitude,
             Longitude       = longitude,
-            TotalSpots      = totalSpots,
-            AvailableSpots  = totalSpots,
+            TotalSpots      = 0,   // no spots have been added yet
+            AvailableSpots  = 0,
+            PlannedSpots    = plannedSpots,
             MinPricePerHour = minPricePerHour,
             MaxPricePerHour = maxPricePerHour,
             OpenTime        = openTime,
@@ -87,7 +91,7 @@ public class ParkingLotEntity
         string   city,
         double   latitude,
         double   longitude,
-        int      totalSpots,
+        int?     plannedSpots,
         decimal  minPricePerHour,
         decimal  maxPricePerHour,
         TimeOnly openTime,
@@ -97,27 +101,22 @@ public class ParkingLotEntity
         if (string.IsNullOrWhiteSpace(name))         throw new ArgumentException("Name is required.");
         if (string.IsNullOrWhiteSpace(address))      throw new ArgumentException("Address is required.");
         if (string.IsNullOrWhiteSpace(city))         throw new ArgumentException("City is required.");
-        if (totalSpots <= 0)                         throw new ArgumentException("Total spots must be > 0.");
+        if (plannedSpots <= 0)                       throw new ArgumentException("Total spots must be > 0.");
         if (minPricePerHour <= 0)                    throw new ArgumentException("Min price must be greater than 0.");
         if (maxPricePerHour < minPricePerHour)       throw new ArgumentException("Max price must be >= min price.");
         if (openTime == closeTime)                   throw new ArgumentException(SameTimesMessage);
-
-        var diff = totalSpots - TotalSpots;
 
         Name            = name.Trim();
         Address         = address.Trim();
         City            = city.Trim().ToLowerInvariant();
         Latitude        = latitude;
         Longitude       = longitude;
-        TotalSpots      = totalSpots;
+        PlannedSpots    = plannedSpots ?? PlannedSpots;
         MinPricePerHour = minPricePerHour;
         MaxPricePerHour = maxPricePerHour;
         OpenTime        = openTime;
         CloseTime       = closeTime;
         Description     = description?.Trim();
-
-        if (diff != 0)
-            AvailableSpots = Math.Max(0, AvailableSpots + diff);
 
         // A manager editing a rejected lot resubmits it for review: back to Pending,
         // never auto-approved, old feedback kept until the next decision. Editing a
@@ -186,6 +185,21 @@ public class ParkingLotEntity
 
         IsOpen    = !IsOpen;
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Takes over the counts of the Spot service. Returns false when nothing changed.</summary>
+    public bool SetSpotCounts(int total, int available)
+    {
+        if (total < 0 || available < 0 || available > total)
+            throw new ArgumentException("The spot counts are not valid.");
+
+        if (total == TotalSpots && available == AvailableSpots)
+            return false;
+
+        TotalSpots     = total;
+        AvailableSpots = available;
+        UpdatedAt      = DateTime.UtcNow;
+        return true;
     }
 
     public void DecrementAvailable()

@@ -6,7 +6,7 @@ public sealed record UpdateLotRequest(
     string   Name,
     string   Address,
     string   City,
-    int      TotalSpots,
+    int?     TotalSpots,      // optional: a plan. The real number comes from the spots that are added.
     decimal  MinPricePerHour,
     decimal  MaxPricePerHour,
     TimeOnly OpenTime,

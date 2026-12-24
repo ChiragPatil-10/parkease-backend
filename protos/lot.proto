@@ -17,6 +17,10 @@ service LotService {
 
   rpc DecrementAvailable (LotAvailabilityRequest) returns (LotAvailabilityResponse);
   rpc IncrementAvailable (LotAvailabilityRequest) returns (LotAvailabilityResponse);
+
+  // Spot owns the spots, so it tells the lot how many there really are and how many are free. Sending the
+  // counts (not "one more" / "one less") means a missed or repeated call can never leave them wrong for long.
+  rpc SetSpotCounts (SetSpotCountsRequest) returns (LotAvailabilityResponse);
 }
 
 message GetLotRequest {
@@ -25,6 +29,12 @@ message GetLotRequest {
 
 message LotAvailabilityRequest {
   string lot_id = 1; // Guid, string-encoded
+}
+
+message SetSpotCountsRequest {
+  string lot_id          = 1; // Guid, string-encoded
+  int32  total_spots     = 2;
+  int32  available_spots = 3;
 }
 
 message LotAvailabilityResponse {
