@@ -58,22 +58,18 @@ public sealed class VehicleController : ControllerBase
     }
 
     /// <summary>
-    /// Confirm-before-delete flow:
-    /// 1. Call without ?confirm=true — if the vehicle has active bookings, returns 409
-    ///    with a message the frontend surfaces as a confirmation prompt.
-    /// 2. Call again with ?confirm=true to proceed with deletion regardless.
+    /// Deletes a vehicle. A vehicle with an active booking is a 409, whatever the query string says:
+    /// ?confirm is still accepted from older clients but no longer forces the deletion.
     /// </summary>
     [Authorize(Roles = "Driver")]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete(
-        Guid id,
-        [FromQuery] bool confirm = false,
-        CancellationToken ct = default)
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct = default)
     {
-        await _service.DeleteAsync(id, GetCurrentUserId(), confirm, ct);
+        await _service.DeleteAsync(id, GetCurrentUserId(), ct);
         return Ok(ApiResponse<object>.Ok(new { }, "Vehicle deleted."));
     }
 

@@ -10,10 +10,8 @@ public interface IVehicleService
     Task<VehicleValidationResponse> ValidateAsync(Guid vehicleId, CancellationToken ct = default);
 
     /// <summary>
-    /// Deletes a vehicle. If the vehicle has active (Pending/Confirmed) bookings and
-    /// <paramref name="confirm"/> is false, throws InvalidOperationException (mapped to
-    /// 409 Conflict by the exception middleware) instead of deleting, so the caller can
-    /// re-issue the request with confirm=true once the driver has acknowledged the warning.
+    /// Deletes a vehicle. Throws InvalidOperationException (409) while the vehicle has an active
+    /// (Pending/Confirmed/CheckedIn) booking, and ServiceUnavailableException (503) when Booking cannot be asked.
     /// </summary>
-    Task DeleteAsync(Guid vehicleId, Guid driverId, bool confirm, CancellationToken ct = default);
+    Task DeleteAsync(Guid vehicleId, Guid driverId, CancellationToken ct = default);
 }

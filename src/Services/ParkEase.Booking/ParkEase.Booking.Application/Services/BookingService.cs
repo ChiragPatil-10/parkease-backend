@@ -158,6 +158,16 @@ public sealed class BookingService : IBookingService
             // The key belongs to another driver. Say nothing about that booking.
             throw new InvalidOperationException("This idempotency key cannot be used. Send a new key for each booking.");
         }
+        catch (VehicleAlreadyBookedException ex)
+        {
+            // A second copy of this same request may have stored the booking a moment ago: that is a replay.
+            var winner = await _repo.GetByIdempotencyKeyAsync(driverId, key, ct);
+            if (winner is not null)
+                return (ToResponse(winner), true);
+
+            await TryReleaseKeyAsync(cacheKey);
+            throw new InvalidOperationException(ex.Message, ex); // 409
+        }
         catch
         {
             // Nothing was stored, so a retry with the same key must not be blocked until the marker expires.

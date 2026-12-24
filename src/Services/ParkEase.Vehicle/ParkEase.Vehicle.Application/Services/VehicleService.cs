@@ -84,21 +84,30 @@ public sealed class VehicleService : IVehicleService
 
     // ── Delete ─────────────────────────────────────────────────────────────────
 
-    public async Task DeleteAsync(Guid vehicleId, Guid driverId, bool confirm, CancellationToken ct = default)
+    public const string HasActiveBookingMessage =
+        "This vehicle has an active booking. Finish or cancel the booking before deleting the vehicle.";
+    public const string BookingsUnknownMessage =
+        "We couldn't check this vehicle's bookings right now. Please try again in a moment.";
+
+    public async Task DeleteAsync(Guid vehicleId, Guid driverId, CancellationToken ct = default)
     {
         var vehicle = await GetOrThrowAsync(vehicleId, ct);
         EnsureOwnership(vehicle, driverId);
 
-        // Step 1 — block accidental deletes: check for active (Pending/Confirmed) bookings.
-        if (!confirm)
+        // Step 1: never delete a vehicle with an active (Pending/Confirmed/CheckedIn) booking. Deleting does not
+        // cancel or refund anything, so the driver has to end the booking first.
+        ActiveBookingsCheck activeBookings;
+        try
         {
-            var activeBookings = await _bookingClient.CheckActiveBookingsAsync(vehicleId, ct);
-
-            if (activeBookings.HasActiveBookings)
-                throw new InvalidOperationException(
-                    "This vehicle has an upcoming booking — deleting it will cancel that booking. " +
-                    "Resend the request with confirm=true to proceed.");
+            activeBookings = await _bookingClient.CheckActiveBookingsAsync(vehicleId, ct);
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            throw new ServiceUnavailableException(BookingsUnknownMessage, ex);
+        }
+
+        if (activeBookings.HasActiveBookings)
+            throw new InvalidOperationException(HasActiveBookingMessage);
 
         // Step 2 — commit the delete first, then publish, mirroring ParkingLotService's
         // delete-then-publish sequencing (DB write is the source of truth; the event is best-effort).
