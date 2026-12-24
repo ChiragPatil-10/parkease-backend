@@ -100,11 +100,20 @@ public sealed class BookingEntity
     /// <summary>Driver checked in at the gate — called synchronously from the checkin endpoint.</summary>
     public void CheckIn()
     {
-        if (Status != BookingStatus.Confirmed)
-            throw new InvalidOperationException($"Cannot check in a booking in status '{Status}'.");
+        EnsureCanCheckIn();
 
         Status    = BookingStatus.CheckedIn;
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Throws unless the booking can be checked in now. Call it before asking Spot to occupy the spot,
+    /// so a refused check-in has no side effect.
+    /// </summary>
+    public void EnsureCanCheckIn()
+    {
+        if (Status != BookingStatus.Confirmed)
+            throw new InvalidOperationException($"Cannot check in a booking in status '{Status}'.");
     }
 
     /// <summary>Driver checked out — called when the saga reaches Completed.</summary>

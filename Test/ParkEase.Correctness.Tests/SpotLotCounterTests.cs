@@ -89,7 +89,7 @@ public class SpotLotCounterTests
     {
         await _service.ReserveAsync(_spot.SpotId, Actor, BookingId, null);
 
-        await _service.OccupyAsync(_spot.SpotId, Actor, null);
+        await _service.OccupyAsync(_spot.SpotId, Actor, null, null);
 
         Assert.That(_lot.Available, Is.EqualTo(TotalSpots - 1),
             "Reserved -> Occupied must not take a second spot out of the lot's count");
@@ -113,7 +113,7 @@ public class SpotLotCounterTests
     public async Task FullLifecycle_ReserveOccupyRelease_ReturnsTheCounterToItsStart()
     {
         await _service.ReserveAsync(_spot.SpotId, Actor, BookingId, null);
-        await _service.OccupyAsync(_spot.SpotId, Actor, null);
+        await _service.OccupyAsync(_spot.SpotId, Actor, null, null);
         await _service.ReleaseAsync(_spot.SpotId, Actor, BookingId, null);
 
         Assert.Multiple(() =>

@@ -33,7 +33,9 @@ message SpotTransitionRequest {
   //  - Release: only frees the spot when the holder is this booking, or the spot has no holder
   //    (legacy row). A different holder is left untouched. Empty means an unguarded release
   //    (admin or repair use only).
-  //  - Occupy: ignored; the holder set by Reserve is kept.
+  //  - Occupy: only succeeds when the holder is this booking, or the spot has no holder (legacy row).
+  //    Occupying again with the same booking_id is an idempotent success. A wrong state or a different
+  //    holder is FAILED_PRECONDITION. Empty means an unguarded occupy (admin or repair use only).
   string booking_id = 3;
 }
 

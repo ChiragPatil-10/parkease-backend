@@ -10,7 +10,12 @@ public interface ISpotServiceClient
     /// </summary>
     Task<SpotDto> ReserveAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default);
 
-    Task<SpotDto> OccupyAsync(Guid spotId, Guid actorId, CancellationToken ct = default);
+    /// <summary>
+    /// Marks the spot occupied for the booking that holds it. Occupying again with the same booking id succeeds
+    /// (idempotent retry). Throws <see cref="InvalidOperationException"/> (HTTP 409) when the spot is not reserved
+    /// or another booking holds it.
+    /// </summary>
+    Task<SpotDto> OccupyAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default);
 
     /// <summary>
     /// Guarded release: only frees the spot when this booking holds it (or the spot has no recorded holder).

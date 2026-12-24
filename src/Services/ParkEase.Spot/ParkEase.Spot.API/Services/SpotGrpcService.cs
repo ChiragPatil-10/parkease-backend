@@ -1,4 +1,5 @@
 using Grpc.Core;
+using Microsoft.EntityFrameworkCore;
 using ParkEase.Spot.Application.DTOs;
 using ParkEase.Spot.Application.Interfaces;
 using ParkEase.Spot.Grpc;
@@ -44,8 +45,22 @@ public sealed class SpotGrpcService : SpotService.SpotServiceBase
         var spotId  = ParseGuid(request.SpotId, nameof(request.SpotId));
         var actorId = ParseGuid(request.ActorId, nameof(request.ActorId));
 
-        var result = await _service.OccupyAsync(spotId, actorId, GetPeerAddress(context), context.CancellationToken);
-        return ToMessage(result);
+        var bookingId = ParseOptionalGuid(request.BookingId, nameof(request.BookingId));
+
+        try
+        {
+            var result = await _service.OccupyAsync(spotId, actorId, bookingId, GetPeerAddress(context), context.CancellationToken);
+            return ToMessage(result);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new RpcException(new Status(StatusCode.Aborted, "Spot was modified concurrently."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Wrong state or wrong holder. Without this mapping the caller only sees Unknown (a 500).
+            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
+        }
     }
 
     public override async Task<SpotMessage> Release(SpotTransitionRequest request, ServerCallContext context)

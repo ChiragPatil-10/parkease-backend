@@ -38,9 +38,18 @@ public sealed class SpotServiceClient : ISpotServiceClient
     public async Task<SpotDto> ReserveAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default)
         => await TransitionAsync(_grpc.ReserveAsync, spotId, actorId, bookingId, "reserve", ct);
 
-    // Occupy ignores booking_id on the server (the holder set by Reserve is kept), so none is sent.
-    public async Task<SpotDto> OccupyAsync(Guid spotId, Guid actorId, CancellationToken ct = default)
-        => await TransitionAsync(_grpc.OccupyAsync, spotId, actorId, null, "occupy", ct);
+    public async Task<SpotDto> OccupyAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await TransitionAsync(_grpc.OccupyAsync, spotId, actorId, bookingId, "occupy", ct);
+        }
+        catch (RpcException ex) when (ex.StatusCode is StatusCode.FailedPrecondition or StatusCode.Aborted)
+        {
+            // The spot is not in a state this booking can occupy. A conflict (409), not a server error.
+            throw new InvalidOperationException("This spot cannot be checked in to right now. Please refresh and try again.", ex);
+        }
+    }
 
     public async Task<SpotDto> ReleaseAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default)
     {

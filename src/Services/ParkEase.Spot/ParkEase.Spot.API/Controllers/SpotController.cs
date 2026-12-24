@@ -162,7 +162,7 @@ public sealed class SpotController : ControllerBase
     {
         ValidateInternalKey(serviceKey);
         var actorId = GetActorIdFromHeader();
-        var result  = await _service.OccupyAsync(id, actorId, GetIpAddress(), ct);
+        var result  = await _service.OccupyAsync(id, actorId, GetBookingIdFromHeader(), GetIpAddress(), ct);
         return Ok(ApiResponse<SpotResponse>.Ok(result, "Spot occupied."));
     }
 
@@ -215,7 +215,7 @@ public sealed class SpotController : ControllerBase
 
     /// <summary>
     /// Optional X-Booking-Id header (the REST twin of the gRPC booking_id field). Absent or empty means
-    /// no booking: Reserve records no holder and Release is unguarded (admin or repair use).
+    /// no booking: Reserve records no holder, and Occupy and Release are unguarded (admin or repair use).
     /// </summary>
     private Guid? GetBookingIdFromHeader()
     {

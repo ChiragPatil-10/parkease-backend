@@ -267,12 +267,15 @@ public sealed class SpotService : ISpotService
     }
 
     public async Task<SpotResponse> OccupyAsync(
-        Guid spotId, Guid actorId, string? ipAddress, CancellationToken ct = default)
+        Guid spotId, Guid actorId, Guid? bookingId, string? ipAddress, CancellationToken ct = default)
     {
         var spot = await GetOrThrowAsync(spotId, ct);
         var before = Snapshot(spot);
 
-        spot.Occupy();
+        // Throws when another booking holds the spot. False means this booking already occupies it:
+        // a retry of an Occupy that was committed but whose reply was lost.
+        if (!spot.Occupy(NormalizeBookingId(bookingId)))
+            return _mapper.Map<SpotResponse>(spot);
 
         await _repo.UpdateAsync(spot, ct);
         await InvalidateCountCacheAsync(spot.LotId);
