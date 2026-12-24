@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ParkEase.Spot.Domain.Entities;
 using ParkEase.Spot.Domain.Enums;
 using ParkEase.Spot.Domain.Interfaces;
@@ -52,13 +53,29 @@ public sealed class SpotRepository : ISpotRepository
     public async Task AddAsync(ParkingSpot spot, CancellationToken ct = default)
     {
         await _db.Spots.AddAsync(spot, ct);
-        await _db.SaveChangesAsync(ct);
+        await SaveNewSpotsAsync(ct);
     }
 
     public async Task AddRangeAsync(IEnumerable<ParkingSpot> spots, CancellationToken ct = default)
     {
         await _db.Spots.AddRangeAsync(spots, ct);
-        await _db.SaveChangesAsync(ct);
+        await SaveNewSpotsAsync(ct);
+    }
+
+    /// <summary>A spot number can be used once per lot. The unique index is the judge, also for a race.</summary>
+    private async Task SaveNewSpotsAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_spots_lot_id_spot_number"
+        })
+        {
+            throw new InvalidOperationException("A spot with this number already exists in this lot.", ex); // HTTP 409
+        }
     }
 
     public async Task UpdateAsync(ParkingSpot spot, CancellationToken ct = default)

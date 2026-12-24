@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\Services\ParkEase.Gateway\ParkEase.Gateway.API\ParkEase.Gateway.API.csproj" />
     <!-- Lot availability counter -->
     <ProjectReference Include="..\..\src\Services\ParkEase.Spot\ParkEase.Spot.Application\ParkEase.Spot.Application.csproj" />
+    <ProjectReference Include="..\..\src\Services\ParkEase.Spot\ParkEase.Spot.Infrastructure\ParkEase.Spot.Infrastructure.csproj" Aliases="SpotInfra" />
   </ItemGroup>
 
   <ItemGroup>
