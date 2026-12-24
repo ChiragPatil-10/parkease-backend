@@ -4,7 +4,7 @@ using ParkEase.ParkingLot.Domain.Events;
 
 namespace ParkEase.ParkingLot.Tests;
 
-/// <summary>A lot shows the spots that really exist, as reported by the Spot service (PD-06, BE-015).</summary>
+/// <summary>A lot shows the spots that really exist, as reported by the Spot service (PD-06, BE-019).</summary>
 [TestFixture]
 public class SpotCountsTests
 {
