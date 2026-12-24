@@ -10,6 +10,7 @@ using ParkEase.Booking.Application.Services;
 using ParkEase.Booking.Application.Validators;
 using ParkEase.Booking.Domain.Entities;
 using ParkEase.Booking.Domain.Enums;
+using ParkEase.Booking.Domain.Exceptions;
 using ParkEase.Booking.Domain.Interfaces;
 
 namespace ParkEase.Booking.Tests;
@@ -238,7 +239,7 @@ public class BookingServiceCreateTests
     {
         var original = BookingEntity.Create(
             DriverId, LotId, SpotId, VehicleId, VehicleType.FourWheeler, Now.AddMinutes(15), 25m, "key-1");
-        _repo.Setup(r => r.GetByIdempotencyKeyAsync("key-1", It.IsAny<CancellationToken>()))
+        _repo.Setup(r => r.GetByIdempotencyKeyAsync(DriverId, "key-1", It.IsAny<CancellationToken>()))
              .ReturnsAsync(original);
 
         // The first booking holds the spot (Reserved) and the start time has since
@@ -255,6 +256,55 @@ public class BookingServiceCreateTests
         });
         _spots.Verify(s => s.GetSpotAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         AssertNothingCreated();
+    }
+
+    // ── Idempotency races and other drivers' keys (BE-008, BE-009) ────────────
+
+    private void InsertHitsTheUniqueIndex() =>
+        _repo.Setup(r => r.AddAsync(It.IsAny<BookingEntity>(), It.IsAny<CancellationToken>()))
+             .ThrowsAsync(new DuplicateIdempotencyKeyException(new Exception("23505")));
+
+    [Test]
+    public async Task LosingTheRace_ReturnsTheWinnersBooking_AndStartsNoSecondSaga()
+    {
+        var winner = BookingEntity.Create(
+            DriverId, LotId, SpotId, VehicleId, VehicleType.FourWheeler, Now.AddMinutes(15), 25m, "key-1");
+        _repo.SetupSequence(r => r.GetByIdempotencyKeyAsync(DriverId, "key-1", It.IsAny<CancellationToken>()))
+             .ReturnsAsync((BookingEntity?)null)
+             .ReturnsAsync(winner);
+        InsertHitsTheUniqueIndex();
+
+        var (booking, wasReplay) = await _service.CreateAsync(DriverId, Request(), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(wasReplay, Is.True);
+            Assert.That(booking.BookingId, Is.EqualTo(winner.BookingId));
+        });
+        _saga.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public void AKeyUsedByAnotherDriver_IsAConflict_ThatRevealsNothing()
+    {
+        InsertHitsTheUniqueIndex(); // the lookup for this driver finds nothing
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateAsync(DriverId, Request(), CancellationToken.None))!;
+
+        Assert.That(ex.Message, Is.EqualTo("This idempotency key cannot be used. Send a new key for each booking."));
+        _saga.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public void AFailedInsert_FreesTheKey_SoARetryIsPossible()
+    {
+        _repo.Setup(r => r.AddAsync(It.IsAny<BookingEntity>(), It.IsAny<CancellationToken>()))
+             .ThrowsAsync(new TimeoutException());
+
+        Assert.ThrowsAsync<TimeoutException>(() => _service.CreateAsync(DriverId, Request(), CancellationToken.None));
+
+        _cache.Verify(c => c.RemoveAsync($"idempotency:http:{DriverId}:key-1", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ── Vehicle type of the spot vs the vehicle ─────────────────────────────────

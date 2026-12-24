@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ParkEase.Booking.Domain.Entities;
 using ParkEase.Booking.Domain.Enums;
+using ParkEase.Booking.Domain.Exceptions;
 using ParkEase.Booking.Domain.Interfaces;
 
 namespace ParkEase.Booking.Infrastructure.Data.Repositories;
@@ -52,8 +54,9 @@ public sealed class BookingRepository : IBookingRepository
                   b.Status == BookingStatus.CheckedIn),
             ct);
 
-    public Task<BookingEntity?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default)
-        => _db.Bookings.FirstOrDefaultAsync(b => b.IdempotencyKey == idempotencyKey, ct);
+    public Task<BookingEntity?> GetByIdempotencyKeyAsync(
+        Guid driverId, string idempotencyKey, CancellationToken ct = default)
+        => _db.Bookings.FirstOrDefaultAsync(b => b.DriverId == driverId && b.IdempotencyKey == idempotencyKey, ct);
 
     public async Task<IReadOnlyList<BookingEntity>> GetPendingCreatedBeforeAsync(
         DateTime cutoffUtc, int take, CancellationToken ct = default)
@@ -67,7 +70,18 @@ public sealed class BookingRepository : IBookingRepository
     public async Task AddAsync(BookingEntity booking, CancellationToken ct = default)
     {
         await _db.Bookings.AddAsync(booking, ct);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_bookings_idempotency_key"
+        })
+        {
+            _db.Entry(booking).State = EntityState.Detached; // so a later save does not try it again
+            throw new DuplicateIdempotencyKeyException(ex);
+        }
     }
 
     public async Task UpdateAsync(BookingEntity booking, CancellationToken ct = default)
