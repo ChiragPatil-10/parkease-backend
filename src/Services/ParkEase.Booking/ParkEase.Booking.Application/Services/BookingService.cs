@@ -1,0 +1,337 @@
+using AutoMapper;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Logging;
+using ParkEase.Booking.Application.DTOs;
+using ParkEase.Booking.Application.Interfaces;
+using ParkEase.Booking.Application.Sagas;
+using ParkEase.Booking.Application.Validators;
+using ParkEase.Booking.Domain.Entities;
+using ParkEase.Booking.Domain.Enums;
+using ParkEase.Booking.Domain.Interfaces;
+
+namespace ParkEase.Booking.Application.Services;
+
+public sealed class BookingService : IBookingService
+{
+    // Separate key namespace from the saga consumers' message-level idempotency
+    // ("idempotency:{MessageId}") — this one guards the REST endpoint against
+    // double-submit; that one guards at-least-once redelivery of saga events.
+    // The two must never share a namespace.
+    private const string HttpIdempotencyPrefix = "idempotency:http:";
+    private static readonly TimeSpan IdempotencyTtl = TimeSpan.FromHours(24);
+
+    private readonly IBookingRepository      _repo;
+    private readonly ISpotServiceClient       _spotClient;
+    private readonly IVehicleServiceClient    _vehicleClient;
+    private readonly ILotServiceClient        _lotClient;
+    private readonly ISagaTrigger             _sagaTrigger;
+    private readonly IDistributedCache        _cache;
+    private readonly IMapper                  _mapper;
+    private readonly ILogger<BookingService>  _logger;
+    private readonly BookingCreationValidator _creationValidator;
+    private readonly BookingRulesOptions      _rules;
+
+    public BookingService(
+        IBookingRepository       repo,
+        ISpotServiceClient       spotClient,
+        IVehicleServiceClient    vehicleClient,
+        ILotServiceClient        lotClient,
+        ISagaTrigger             sagaTrigger,
+        IDistributedCache        cache,
+        IMapper                  mapper,
+        ILogger<BookingService>  logger,
+        BookingCreationValidator creationValidator,
+        BookingRulesOptions      rules)
+    {
+        _creationValidator = creationValidator;
+        _rules         = rules;
+        _repo          = repo;
+        _spotClient    = spotClient;
+        _vehicleClient = vehicleClient;
+        _lotClient     = lotClient;
+        _sagaTrigger   = sagaTrigger;
+        _cache         = cache;
+        _mapper        = mapper;
+        _logger        = logger;
+    }
+
+    // ── Create ─────────────────────────────────────────────────────────────────
+
+    public async Task<(BookingResponse Booking, bool WasReplay)> CreateAsync(
+        Guid driverId, CreateBookingRequest req, CancellationToken ct = default)
+    {
+        var cacheKey = HttpIdempotencyPrefix + req.IdempotencyKey.Trim();
+
+        // Fast path: this exact idempotency key was already used — return the
+        // existing booking instead of creating a duplicate.
+        var existing = await _repo.GetByIdempotencyKeyAsync(req.IdempotencyKey.Trim(), ct);
+        if (existing is not null)
+        {
+            _logger.LogInformation(
+                "Idempotent replay for key {IdempotencyKey} — returning existing booking {BookingId}",
+                req.IdempotencyKey, existing.BookingId);
+            return (ToResponse(existing), true);
+        }
+
+        var cached = await _cache.GetStringAsync(cacheKey, ct);
+        if (cached is not null)
+            throw new InvalidOperationException(
+                "A booking request with this idempotency key is already being processed.");
+
+        // Validate the vehicle exists, is active, and belongs to this driver.
+        var vehicle = await _vehicleClient.ValidateAsync(req.VehicleId, ct)
+            ?? throw new KeyNotFoundException($"Vehicle '{req.VehicleId}' not found.");
+
+        if (!vehicle.IsActive)
+            throw new InvalidOperationException("This vehicle is not active.");
+        if (vehicle.DriverId != driverId)
+            throw new UnauthorizedAccessException("You do not own this vehicle.");
+        if (!Enum.TryParse<VehicleType>(vehicle.VehicleType, out var vehicleType))
+            throw new InvalidOperationException($"Unrecognized vehicle type '{vehicle.VehicleType}'.");
+
+        // Spot Service only checks a spot's own SpotType against its own VehicleType; nothing
+        // there compares the booking's vehicle with the spot. Both checks below belong to
+        // Booking Service: EV-only spots, and the spot's vehicle type vs the driver's vehicle.
+        var spot = await _spotClient.GetSpotAsync(req.SpotId, ct)
+            ?? throw new KeyNotFoundException($"Spot '{req.SpotId}' not found.");
+        if (spot.IsEvCharging && !vehicle.IsElectric)
+            throw new InvalidOperationException("This spot is reserved for electric vehicles only.");
+
+        if (!Enum.TryParse<VehicleType>(spot.VehicleType, out var spotVehicleType))
+            throw new InvalidOperationException($"Unrecognized spot vehicle type '{spot.VehicleType}'.");
+        if (spotVehicleType != vehicleType)
+            throw new InvalidOperationException(
+                $"This spot is for {VehicleTypeWords(spotVehicleType)} vehicles. Choose a spot that matches your vehicle.");
+
+        // Input rules (lot, start time, amount) and the spot-availability fast fail.
+        // Runs only after the idempotent-replay lookup above, and BEFORE the
+        // idempotency key is reserved below so a rejected request doesn't burn
+        // its key. The saga's reserve step remains the final authority on availability.
+        _creationValidator.Validate(req, spot);
+
+        // Reserve the idempotency key BEFORE creating the booking, so a concurrent
+        // duplicate submit hits the "already being processed" branch above.
+        await _cache.SetStringAsync(
+            cacheKey, "1",
+            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = IdempotencyTtl },
+            ct);
+
+        // Best-effort snapshot of the lot name: a lot-service problem must never fail the booking.
+        var lotName = await TryGetLotNameAsync(req.LotId, ct);
+
+        var booking = BookingEntity.Create(
+            driverId,
+            req.LotId,
+            req.SpotId,
+            req.VehicleId,
+            vehicleType,
+            req.StartTime,
+            req.TotalAmount,
+            req.IdempotencyKey,
+            lotName,
+            NullIfEmpty(spot.SpotNumber),
+            NullIfEmpty(spot.SpotType),
+            NullIfEmpty(vehicle.PlateNumber));
+
+        await _repo.AddAsync(booking, ct);
+
+        _logger.LogInformation(
+            "Booking {BookingId} created (Pending) for driver {DriverId}, spot {SpotId}",
+            booking.BookingId, driverId, req.SpotId);
+
+        // Hand off to the saga — it drives SpotReserving → PaymentPending → Confirmed
+        // (and the failure/compensation branches) from here.
+        await _sagaTrigger.SendAsync(
+            new CreateBookingCommand(
+                booking.BookingId,
+                booking.DriverId,
+                booking.LotId,
+                booking.SpotId,
+                booking.VehicleId,
+                booking.VehicleType,
+                booking.StartTime,
+                booking.TotalAmount),
+            ct);
+
+        return (ToResponse(booking), false);
+    }
+
+    // ── Read ───────────────────────────────────────────────────────────────────
+
+    public async Task<BookingResponse> GetByIdAsync(Guid bookingId, Guid requesterId, CancellationToken ct = default)
+    {
+        var booking = await GetOrThrowAsync(bookingId, ct);
+        EnsureOwnership(booking, requesterId);
+        return ToResponse(booking);
+    }
+
+    public async Task<IEnumerable<BookingResponse>> GetByDriverAsync(Guid driverId, CancellationToken ct = default)
+    {
+        var bookings = await _repo.GetByDriverIdAsync(driverId, ct);
+        return bookings.Select(ToResponse).ToList();
+    }
+
+    public const int MaxLotPageSize = 50;
+
+    private static readonly BookingStatus[] ManagerVisibleStatuses =
+    {
+        BookingStatus.Confirmed, BookingStatus.CheckedIn, BookingStatus.Completed,
+        BookingStatus.Cancelled, BookingStatus.NoShow
+    };
+
+    public async Task<IReadOnlyList<ManagerLotBookingResponse>> GetByLotAsync(
+        Guid lotId, Guid managerId, string? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        // Pending (unpaid holds) is never visible to managers; unknown values are rejected without echoing them.
+        BookingStatus? statusFilter = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var trimmed = status.Trim();
+            foreach (var s in ManagerVisibleStatuses)
+                if (string.Equals(s.ToString(), trimmed, StringComparison.OrdinalIgnoreCase))
+                    statusFilter = s;
+            if (statusFilter is null)
+                throw new ArgumentException("Unknown status filter.");
+        }
+
+        // Fail closed: a lookup error other than "not found" propagates and nothing is queried.
+        // A missing lot and someone else's lot are indistinguishable.
+        var lot = await _lotClient.GetLotAsync(lotId, ct);
+        if (lot is null || lot.ManagerId != managerId)
+            throw new KeyNotFoundException($"Lot '{lotId}' not found.");
+
+        page     = page < 1 ? 1 : page;
+        pageSize = Math.Clamp(pageSize, 1, MaxLotPageSize);
+
+        var bookings = await _repo.GetByLotPagedAsync(lotId, statusFilter, page, pageSize, ct);
+        return bookings.Select(b => _mapper.Map<ManagerLotBookingResponse>(b)).ToList();
+    }
+
+    // ── Check-in (synchronous, outside the saga) ────────────────────────────────
+
+    public async Task<BookingResponse> CheckInAsync(Guid bookingId, Guid driverId, CancellationToken ct = default)
+    {
+        var booking = await GetOrThrowAsync(bookingId, ct);
+        EnsureOwnership(booking, driverId);
+
+        // Synchronous call — if Spot Service rejects this, the exception propagates
+        // straight back to the caller (the driver is standing at the gate; this is
+        // not a fire-and-forget workflow step like the saga's other transitions).
+        await _spotClient.OccupyAsync(booking.SpotId, driverId, ct);
+
+        booking.CheckIn();
+        await _repo.UpdateAsync(booking, ct);
+
+        _logger.LogInformation("Booking {BookingId} checked in for driver {DriverId}", bookingId, driverId);
+
+        return ToResponse(booking);
+    }
+
+    // ── Check-out (saga completion path) ────────────────────────────────────────
+
+    public async Task<BookingResponse> CheckOutAsync(Guid bookingId, Guid driverId, CancellationToken ct = default)
+    {
+        var booking = await GetOrThrowAsync(bookingId, ct);
+        EnsureOwnership(booking, driverId);
+
+        if (booking.Status != BookingStatus.CheckedIn)
+            throw new InvalidOperationException(
+                $"Cannot check out a booking in status '{booking.Status}' — must be CheckedIn.");
+
+        await _sagaTrigger.SendAsync(new CheckOutBookingCommand(booking.BookingId, booking.TotalAmount), ct);
+
+        _logger.LogInformation("Booking {BookingId} checkout triggered for driver {DriverId}", bookingId, driverId);
+
+        // The saga drives Completing → Completed asynchronously; return current
+        // (still CheckedIn) state — caller can poll GetById for the final status.
+        return ToResponse(booking);
+    }
+
+    // ── Cancel (saga cancellation/compensation path) ────────────────────────────
+
+    public async Task<BookingResponse> CancelAsync(
+        Guid bookingId, Guid driverId, string reason, CancellationToken ct = default)
+    {
+        var booking = await GetOrThrowAsync(bookingId, ct);
+        EnsureOwnership(booking, driverId);
+
+        if (booking.Status is BookingStatus.Completed or BookingStatus.Cancelled or BookingStatus.NoShow)
+            throw new InvalidOperationException($"Cannot cancel a booking in status '{booking.Status}'.");
+
+        // The booking is prepaid: once the driver has checked in, the stay has started and a
+        // cancel would refund time already used. They should check out instead.
+        if (booking.Status == BookingStatus.CheckedIn)
+            throw new InvalidOperationException("Cannot cancel after check-in.");
+
+        await _sagaTrigger.SendAsync(new CancelBookingCommand(booking.BookingId, reason, CancellationReason.DriverCancelled), ct);
+
+        _logger.LogInformation("Booking {BookingId} cancellation triggered for driver {DriverId}", bookingId, driverId);
+
+        return ToResponse(booking);
+    }
+
+    // ── Internal — called by Vehicle Service ────────────────────────────────────
+
+    public async Task<ActiveBookingsCheck> CheckActiveBookingsAsync(Guid vehicleId, CancellationToken ct = default)
+    {
+        var count = await _repo.CountActiveByVehicleIdAsync(vehicleId, ct);
+        return new ActiveBookingsCheck(HasActiveBookings: count > 0, ActiveBookingCount: count);
+    }
+
+    // ── Private helpers ────────────────────────────────────────────────────────
+
+    /// <summary>Maps the entity and, while it is awaiting payment, adds the time it will be cancelled if unpaid.</summary>
+    private BookingResponse ToResponse(BookingEntity booking)
+    {
+        var response = _mapper.Map<BookingResponse>(booking);
+
+        return booking.Status == BookingStatus.Pending && _rules.PaymentTimeoutMinutes > 0
+            ? response with { PaymentDueAt = DateTime.SpecifyKind(booking.CreatedAt, DateTimeKind.Utc)
+                                                  .AddMinutes(_rules.PaymentTimeoutMinutes) }
+            : response;
+    }
+
+    private static string? NullIfEmpty(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static string VehicleTypeWords(VehicleType t) => t switch
+    {
+        VehicleType.TwoWheeler  => "Two Wheeler",
+        VehicleType.FourWheeler => "Four Wheeler",
+        VehicleType.Heavy       => "Heavy",
+        _                       => t.ToString()
+    };
+
+    private async Task<string?> TryGetLotNameAsync(Guid lotId, CancellationToken ct)
+    {
+        try
+        {
+            var lot = await _lotClient.GetLotAsync(lotId, ct);
+            var name = NullIfEmpty(lot?.Name);
+            if (name is null)
+                _logger.LogWarning("Lot {LotId} returned no name; the booking snapshot will have no lot name.", lotId);
+            return name;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not read the name of lot {LotId}; the booking snapshot will have no lot name.", lotId);
+            return null;
+        }
+    }
+
+    private static KeyNotFoundException NotFound(Guid bookingId)
+        => new($"Booking '{bookingId}' not found.");
+
+    private async Task<BookingEntity> GetOrThrowAsync(Guid bookingId, CancellationToken ct)
+        => await _repo.GetByIdAsync(bookingId, ct) ?? throw NotFound(bookingId);
+
+    /// <summary>
+    /// Another driver's booking is reported exactly like a missing one (same exception, same message → 404),
+    /// so a caller can neither tell that the booking exists nor act on it. Always call this before any side effect.
+    /// </summary>
+    private static void EnsureOwnership(BookingEntity booking, Guid requesterId)
+    {
+        if (booking.DriverId != requesterId)
+            throw NotFound(booking.BookingId);
+    }
+}
