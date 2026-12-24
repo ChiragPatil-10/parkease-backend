@@ -1,0 +1,43 @@
+@ParkEase.Payment.API_HostAddress = http://localhost:5088
+# Through the Gateway use http://localhost:5000 (same paths).
+@driverToken = <paste a Driver access token>
+@bookingId   = <booking id>
+
+### Payment for a booking (404 until the Razorpay order exists, usually < 3 s after POST /api/bookings).
+# status: Created (waiting for the driver to pay) -> Captured (paid) -> Refunded
+#         Voided (cancelled/timed out unpaid) | RefundFailed (needs a manual refund) | Failed (no order)
+# Use razorpayKeyId + gatewayOrderId + amountInPaise + currency to open Razorpay Checkout.
+GET {{ParkEase.Payment.API_HostAddress}}/api/payments/booking/{{bookingId}}
+Authorization: Bearer {{driverToken}}
+Accept: application/json
+
+### Confirm a payment made in Razorpay Checkout (Driver). Idempotent: repeating it is safe.
+# The three razorpay_* values are exactly what Checkout's success handler returns.
+# 200 payment confirmed (booking becomes Confirmed within ~1-2 s: poll GET /api/bookings/{id})
+# 400 invalid signature / order does not belong to this booking
+# 403 not your booking   404 no payment for the booking
+# 409 payment not captured yet, wrong amount, booking cancelled (payment refunded) or already paid with another payment
+# 422 missing fields     502 Razorpay could not be reached: nothing changed, retry
+POST {{ParkEase.Payment.API_HostAddress}}/api/payments/verify
+Authorization: Bearer {{driverToken}}
+Content-Type: application/json
+
+{
+  "bookingId": "{{bookingId}}",
+  "razorpayPaymentId": "pay_xxxxxxxxxxxxxx",
+  "razorpayOrderId": "order_xxxxxxxxxxxxxx",
+  "razorpaySignature": "<razorpay_signature from Checkout>"
+}
+
+### Razorpay webhook (anonymous; authenticated by the X-Razorpay-Signature HMAC of the raw body).
+# Do not call this by hand: use ./scripts/Send-TestWebhook.ps1, which signs the body for you.
+# 200 handled or ignored   400 bad/missing signature   503 Razorpay:WebhookSecret not configured
+POST {{ParkEase.Payment.API_HostAddress}}/api/payments/webhook
+Content-Type: application/json
+X-Razorpay-Signature: <hex hmac-sha256 of the body using the webhook secret>
+
+{ "entity": "event", "event": "payment.captured", "payload": { "payment": { "entity": { "id": "pay_x", "order_id": "order_x", "amount": 2000, "currency": "INR", "status": "captured" } } } }
+
+### Manager/Admin: payment by id
+GET {{ParkEase.Payment.API_HostAddress}}/api/payments/00000000-0000-0000-0000-000000000000
+Authorization: Bearer <manager or admin token>
