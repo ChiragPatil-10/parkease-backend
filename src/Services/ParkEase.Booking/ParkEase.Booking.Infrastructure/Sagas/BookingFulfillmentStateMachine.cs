@@ -46,6 +46,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
     public Event<PaymentFailedEvent>          PaymentFailed         { get; private set; } = null!;
     public Event<CheckOutBookingCommand>      CheckOutBooking       { get; private set; } = null!;
     public Event<CancelBookingCommand>        CancelBooking         { get; private set; } = null!;
+    public Event<MarkNoShowCommand>           MarkNoShow            { get; private set; } = null!;
 
     // NOTE: BookingFulfillmentStateMachine is registered by MassTransit as a SINGLETON
     // (state machine instances are stateless/shared, the per-booking state lives in
@@ -169,6 +170,17 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
                 await TryReleaseAsync(logger, spotClient, releaseRetry,
                     ctx.Message.BookingId, spotId, driverId, lotId, "cancel of a booking without a saga", ctx.CancellationToken);
+            }));
+        });
+
+        // No saga row (it was lost): the paid booking still has to end and give its spot back.
+        Event(() => MarkNoShow, e =>
+        {
+            e.CorrelateById(ctx => ctx.Message.BookingId);
+            e.OnMissingInstance(m => m.ExecuteAsync(async ctx =>
+            {
+                if (await IsMissedAsync(scopeFactory, ctx.Message.BookingId, ctx.CancellationToken))
+                    await EndAsNoShowAsync(scopeFactory, logger, releaseRetry, ctx, ctx.Message.BookingId, ctx.CancellationToken);
             }));
         });
 
@@ -368,6 +380,23 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
         // (validated by BookingService before sending the command), so no explicit
         // During(Confirmed, ...) handler is required for check-in.
 
+        // ── Confirmed → NoShow (the driver never arrived) ───────────────────────
+        // The saga does not see a check-in, so the booking itself decides: one that was checked in just now
+        // stays as it is and waits for its check-out.
+        During(Confirmed,
+            When(MarkNoShow)
+                .IfAsync(ctx => IsMissedAsync(scopeFactory, ctx.Saga.CorrelationId, ctx.CancellationToken),
+                    missed => missed
+                        .ThenAsync(ctx =>
+                        {
+                            Step(logger, ctx.Saga, "Confirmed", "MarkNoShow");
+                            return EndAsNoShowAsync(scopeFactory, logger, releaseRetry, ctx, ctx.Saga.CorrelationId, ctx.CancellationToken);
+                        })
+                        .Finalize()));
+
+        During(SpotReserving, PaymentPending, CheckedIn, Completing, Ignore(MarkNoShow));
+        During(Cancelling, Ignore(MarkNoShow));
+
         // ── CheckedIn → Completing → Completed ──────────────────────────────────
         During(Confirmed, CheckedIn,
             When(CheckOutBooking)
@@ -421,6 +450,41 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 .Finalize());
 
         SetCompletedWhenFinalized();
+    }
+
+    /// <summary>NoShow counts too: an earlier attempt may have stored the status and failed before it finished.</summary>
+    private static async Task<bool> IsMissedAsync(IServiceScopeFactory scopeFactory, Guid bookingId, CancellationToken ct)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var booking = await scope.ServiceProvider.GetRequiredService<IBookingRepository>().GetByIdAsync(bookingId, ct);
+        return booking?.Status is BookingStatus.Confirmed or BookingStatus.NoShow;
+    }
+
+    /// <summary>
+    /// Stores the no-show first: a check-in saved at the same moment makes that fail (xmin), the message is
+    /// retried and then finds a checked-in booking. Only after that is the spot released and the driver told.
+    /// </summary>
+    private static async Task EndAsNoShowAsync(
+        IServiceScopeFactory scopeFactory, ILogger logger, SpotReleaseRetryPolicy retry,
+        ConsumeContext consume, Guid bookingId, CancellationToken ct)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
+        var spotClient  = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
+
+        var booking = await bookingRepo.GetByIdAsync(bookingId, ct)
+            ?? throw new InvalidOperationException($"Booking {bookingId} disappeared while it was ended as a no-show.");
+
+        if (booking.Status == BookingStatus.Confirmed)
+        {
+            booking.MarkNoShow();
+            await bookingRepo.UpdateAsync(booking, ct);
+        }
+
+        await TryReleaseAsync(logger, spotClient, retry,
+            bookingId, booking.SpotId, booking.DriverId, booking.LotId, "no-show", ct);
+
+        await consume.Publish(new BookingNoShowEvent(bookingId, DateTime.UtcNow), ct);
     }
 
     private static void Step(ILogger logger, BookingState saga, string state, string step)

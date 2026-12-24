@@ -47,6 +47,9 @@ public sealed class BookingEntityConfig : IEntityTypeConfiguration<BookingEntity
         builder.Property(b => b.EndTime)
                .HasColumnName("end_time");
 
+        builder.Property(b => b.PaidUntil)
+               .HasColumnName("paid_until");
+
         builder.Property(b => b.TotalAmount)
                .HasColumnName("total_amount")
                .HasColumnType("numeric(10,2)")

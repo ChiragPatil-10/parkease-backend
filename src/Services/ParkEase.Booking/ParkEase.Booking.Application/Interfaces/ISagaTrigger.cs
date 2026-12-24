@@ -15,4 +15,5 @@ public interface ISagaTrigger
     Task SendAsync(CreateBookingCommand command, CancellationToken ct = default);
     Task SendAsync(CheckOutBookingCommand command, CancellationToken ct = default);
     Task SendAsync(CancelBookingCommand command, CancellationToken ct = default);
+    Task SendAsync(MarkNoShowCommand command, CancellationToken ct = default);
 }
