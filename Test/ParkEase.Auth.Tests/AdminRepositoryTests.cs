@@ -46,6 +46,27 @@ public class AdminRepositoryTests
         return app;
     }
 
+    // ── approving a manager is one commit (BE-032) ───────────────────────────
+
+    [Test]
+    public async Task Approve_WhenTheSecondSaveFails_NeverLeavesAnApprovedApplicationWithAnInactiveUser()
+    {
+        var user = await AddManagerAsync();
+        var app  = await AddApplicationAsync(user, ApplicationStatus.Pending, DateTime.UtcNow);
+
+        var users = new Mock<IUserRepository>();
+        users.Setup(r => r.GetByIdAsync(user.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        users.Setup(r => r.UpdateAsync(user, It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException());
+        var sut  = new AdminService(users.Object, Mock.Of<IAuditLogRepository>(),
+            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>());
+
+        Assert.ThrowsAsync<TimeoutException>(() => sut.ApproveManagerAsync(Guid.NewGuid(), app.ApplicationId, null));
+
+        var savedApp  = await _db.ManagerApplications.AsNoTracking().SingleAsync();
+        var savedUser = await _db.Users.AsNoTracking().SingleAsync();
+        Assert.That((savedApp.Status, savedUser.IsActive), Is.EqualTo((ApplicationStatus.Approved, true)));
+    }
+
     // ── latest application wins ──────────────────────────────────────────────
 
     [Test]

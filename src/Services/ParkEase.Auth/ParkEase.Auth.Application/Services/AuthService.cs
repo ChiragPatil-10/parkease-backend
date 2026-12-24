@@ -45,6 +45,13 @@ public sealed class AuthService : IAuthService
         var user = await _users.GetByEmailAsync(email, ct)
             ?? throw new UnauthorizedAccessException(invalid);
 
+        // The password comes first: an account's state is only ever told to someone who knows the password.
+        if (user.PasswordHash is null)
+            throw new UnauthorizedAccessException("Please use your OAuth provider to sign in.");
+
+        if (!_hasher.Verify(req.Password, user.PasswordHash))
+            throw new UnauthorizedAccessException(invalid);
+
         if (user.Role == UserRole.Manager && !user.IsActive)
         {
             var latest = await _applications.GetLatestStatusByUserIdsAsync(new[] { user.UserId }, ct);
@@ -61,12 +68,6 @@ public sealed class AuthService : IAuthService
 
         if (!user.IsActive)
             throw new UnauthorizedAccessException("Account is suspended. Contact support.");
-
-        if (user.PasswordHash is null)
-            throw new UnauthorizedAccessException("Please use your OAuth provider to sign in.");
-
-        if (!_hasher.Verify(req.Password, user.PasswordHash))
-            throw new UnauthorizedAccessException(invalid);
 
         return await BuildAuthResponseAsync(user, ct);
     }
@@ -169,6 +170,10 @@ public sealed class AuthService : IAuthService
         var user = await GetUserOrThrowAsync(userId, ct);
         user.Deactivate();
         await _users.UpdateAsync(user, ct);
+
+        // As with a suspension, the account must not keep refreshing. An access token already issued
+        // stays valid until it expires.
+        await _tokens.RevokeAllActiveForUserAsync(user.UserId, ct);
     }
 
     // ── Phase 3 ───────────────────────────────────────────────────────────
@@ -182,6 +187,11 @@ public sealed class AuthService : IAuthService
             throw new UnauthorizedAccessException("Refresh token has expired or been revoked.");
 
         var user = await GetUserOrThrowAsync(stored.UserId, ct);
+
+        // Second line of defence, for a token that was not revoked when the account became inactive.
+        if (!user.IsActive)
+            throw new UnauthorizedAccessException("Account is suspended. Contact support.");
+
         stored.Revoke();
         await _tokens.UpdateAsync(stored, ct);
         return await BuildAuthResponseAsync(user, ct);

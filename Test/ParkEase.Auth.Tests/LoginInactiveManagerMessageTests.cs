@@ -51,8 +51,30 @@ public class LoginInactiveManagerMessageTests
         return ex!.Message;
     }
 
+    private const string Password = "Password1!";
+    private static readonly string PasswordHash = new PasswordHasher().Hash(Password);
+
     private static User InactiveManager()
-        => User.CreatePendingManager("Max Manager", $"m{Guid.NewGuid():N}@example.test", "hash");
+        => User.CreatePendingManager("Max Manager", $"m{Guid.NewGuid():N}@example.test", PasswordHash);
+
+    /// <summary>The state messages are only for someone who knows the password (BE-015).</summary>
+    [Test]
+    public void AWrongPassword_NeverRevealsTheAccountState()
+    {
+        var suspended = User.Create("Dee Driver", "dee@example.test", PasswordHash, UserRole.Driver);
+        suspended.Deactivate();
+
+        foreach (var user in new[] { InactiveManager(), suspended })
+        {
+            _users.Setup(r => r.GetByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+
+            var ex = Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => _sut.LoginAsync(new LoginRequest(user.Email, "WrongPassword1!")))!;
+
+            Assert.That(ex.Message, Is.EqualTo("Invalid email or password."));
+        }
+        _apps.VerifyNoOtherCalls();
+    }
 
     [Test]
     public void PendingManager_SeesThePendingMessage()
@@ -73,7 +95,7 @@ public class LoginInactiveManagerMessageTests
     [Test]
     public void SuspendedDriver_SeesTheSuspendedMessage_WithoutAnApplicationLookup()
     {
-        var driver = User.Create("Dee Driver", $"d{Guid.NewGuid():N}@example.test", "hash", UserRole.Driver);
+        var driver = User.Create("Dee Driver", $"d{Guid.NewGuid():N}@example.test", PasswordHash, UserRole.Driver);
         driver.Deactivate();
 
         Assert.That(LoginMessage(driver, null), Is.EqualTo(Suspended));
