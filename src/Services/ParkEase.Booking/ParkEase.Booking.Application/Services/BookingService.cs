@@ -282,7 +282,7 @@ public sealed class BookingService : IBookingService
     // ── Cancel (saga cancellation/compensation path) ────────────────────────────
 
     public async Task<BookingResponse> CancelAsync(
-        Guid bookingId, Guid driverId, string reason, CancellationToken ct = default)
+        Guid bookingId, Guid driverId, string? reason, CancellationToken ct = default)
     {
         var booking = await GetOrThrowAsync(bookingId, ct);
         EnsureOwnership(booking, driverId);
@@ -294,6 +294,9 @@ public sealed class BookingService : IBookingService
         // cancel would refund time already used. They should check out instead.
         if (booking.Status == BookingStatus.CheckedIn)
             throw new InvalidOperationException("Cannot cancel after check-in.");
+
+        // The entity requires a text. An empty one would only fail later, in the saga, after the driver got a 200.
+        reason = string.IsNullOrWhiteSpace(reason) ? "Cancelled by the driver." : reason.Trim();
 
         await _sagaTrigger.SendAsync(new CancelBookingCommand(booking.BookingId, reason, CancellationReason.DriverCancelled), ct);
 

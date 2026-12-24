@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ParkEase.ParkingLot.Application.DTOs;
 using ParkEase.ParkingLot.Application.Interfaces;
 
@@ -157,7 +159,9 @@ public sealed class ParkingLotController : ControllerBase
     }
 
     [HttpGet("search")]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Search(
+        [FromServices] IValidator<SearchLotsRequest> validator,
         [FromQuery] string   city,
         [FromQuery] decimal? minPrice = null,
         [FromQuery] decimal? maxPrice = null,
@@ -166,6 +170,9 @@ public sealed class ParkingLotController : ControllerBase
         CancellationToken ct = default)
     {
         var req    = new SearchLotsRequest(city, minPrice, maxPrice, page, pageSize);
+        if (Invalid(validator, req) is { } invalid)
+            return invalid;
+
         var result = await _service.SearchByCityAsync(req, ct);
 
         return Ok(ApiResponse<PagedResponse<LotResponse>>.Ok(result));
@@ -178,18 +185,35 @@ public sealed class ParkingLotController : ControllerBase
     /// </summary>
     [HttpGet("nearby")]
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<NearbyLotResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Nearby(
-        [FromQuery] double   latitude,
-        [FromQuery] double   longitude,
+        [FromServices] IValidator<NearbyLotsRequest> validator,
+        [FromQuery, BindRequired] double latitude,
+        [FromQuery, BindRequired] double longitude,
         [FromQuery] double   radiusKm = 2.0,
         [FromQuery] decimal? minPrice = null,
         [FromQuery] decimal? maxPrice = null,
         CancellationToken ct = default)
     {
         var req    = new NearbyLotsRequest(latitude, longitude, radiusKm, minPrice, maxPrice);
+        if (Invalid(validator, req) is { } invalid)
+            return invalid;
+
         var result = await _service.SearchNearbyAsync(req, ct);
 
         return Ok(ApiResponse<IEnumerable<NearbyLotResponse>>.Ok(result));
+    }
+
+    /// <summary>
+    /// The 422 for a request built from query values, or null when it is valid. Automatic validation only
+    /// covers bound models, so these two requests have to be checked here. Same body as Program.cs returns.
+    /// </summary>
+    private UnprocessableEntityObjectResult? Invalid<T>(IValidator<T> validator, T request)
+    {
+        var result = validator.Validate(request);
+        return result.IsValid
+            ? null
+            : UnprocessableEntity(ApiResponse<object>.ValidationFail(new Dictionary<string, string[]>(result.ToDictionary())));
     }
 
     // ═══════════════════════════════════════════════════════════════════════

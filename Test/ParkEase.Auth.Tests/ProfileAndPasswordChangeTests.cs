@@ -144,6 +144,15 @@ public class ProfileAndPasswordChangeTests
         });
     }
 
+    [TestCase("https://img.example.test/a.png", true)]
+    [TestCase("http://img.example.test/a.png", true)]
+    [TestCase("javascript:alert(1)", false)]
+    [TestCase("data:text/html,x", false)]
+    [TestCase("file:///c:/a.png", false)]
+    public void ProfileValidator_OnlyAcceptsWebAddressesForThePicture(string url, bool valid)
+        => Assert.That(new UpdateProfileRequestValidator()
+            .Validate(new UpdateProfileRequest("Alice", null, url)).IsValid, Is.EqualTo(valid));
+
     [Test]
     public void ProfileValidator_AcceptsEmptyToClear_AndKeepsTheExistingRules()
     {

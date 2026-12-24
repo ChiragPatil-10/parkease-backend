@@ -34,7 +34,7 @@ public interface IBookingService
     Task<BookingResponse> CheckOutAsync(Guid bookingId, Guid driverId, CancellationToken ct = default);
 
     /// <summary>Triggers the saga's cancellation/compensation path.</summary>
-    Task<BookingResponse> CancelAsync(Guid bookingId, Guid driverId, string reason, CancellationToken ct = default);
+    Task<BookingResponse> CancelAsync(Guid bookingId, Guid driverId, string? reason, CancellationToken ct = default);
 
     /// <summary>Backs GET /internal/bookings/vehicle/{vehicleId}/active-count for Vehicle Service.</summary>
     Task<ActiveBookingsCheck> CheckActiveBookingsAsync(Guid vehicleId, CancellationToken ct = default);
