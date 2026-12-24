@@ -60,13 +60,10 @@ public sealed class BookingCreationValidator
 
     private void ValidateTotalAmount(decimal totalAmount, decimal pricePerHour)
     {
-        // A free spot (price 0) can only be booked for 0.
-        if (pricePerHour == 0m)
-        {
-            if (totalAmount != 0m)
-                throw AmountError(pricePerHour);
-            return;
-        }
+        // ParkEase has no free parking, and a payment of 0 cannot be made. A spot saved before the price
+        // became required may still have 0: refuse it here, before the driver reaches the payment step.
+        if (pricePerHour <= 0m)
+            throw new InvalidOperationException("This spot has no price yet, so it cannot be booked. Choose another spot.");
 
         // decimal arithmetic: 50.00 % 12.50 and 50.00 / 12.50 are exact.
         if (totalAmount <= 0m || totalAmount % pricePerHour != 0m)

@@ -6,6 +6,6 @@ public sealed class UpdateSpotPriceRequestValidator : AbstractValidator<UpdateSp
 {
     public UpdateSpotPriceRequestValidator()
     {
-        RuleFor(x => x.PricePerHour).GreaterThanOrEqualTo(0).WithMessage("PricePerHour must be >= 0.");
+        RuleFor(x => x.PricePerHour).GreaterThan(0).WithMessage("Price per hour must be greater than 0.");
     }
 }

@@ -51,7 +51,7 @@ public class ParkingLotEntity
         if (string.IsNullOrWhiteSpace(address))      throw new ArgumentException("Address is required.");
         if (string.IsNullOrWhiteSpace(city))         throw new ArgumentException("City is required.");
         if (totalSpots <= 0)                         throw new ArgumentException("Total spots must be > 0.");
-        if (minPricePerHour < 0)                     throw new ArgumentException("Min price must be >= 0.");
+        if (minPricePerHour <= 0)                    throw new ArgumentException("Min price must be greater than 0.");
         if (maxPricePerHour < minPricePerHour)       throw new ArgumentException("Max price must be >= min price.");
         if (managerId == Guid.Empty)                 throw new ArgumentException("Manager ID is required.");
 
@@ -97,6 +97,7 @@ public class ParkingLotEntity
         if (string.IsNullOrWhiteSpace(address))      throw new ArgumentException("Address is required.");
         if (string.IsNullOrWhiteSpace(city))         throw new ArgumentException("City is required.");
         if (totalSpots <= 0)                         throw new ArgumentException("Total spots must be > 0.");
+        if (minPricePerHour <= 0)                    throw new ArgumentException("Min price must be greater than 0.");
         if (maxPricePerHour < minPricePerHour)       throw new ArgumentException("Max price must be >= min price.");
 
         var diff = totalSpots - TotalSpots;

@@ -12,7 +12,7 @@ public sealed class BulkCreateSpotRequestValidator : AbstractValidator<BulkCreat
         RuleForEach(x => x.Spots).ChildRules(spot =>
         {
             spot.RuleFor(s => s.SpotNumber).NotEmpty().MaximumLength(20);
-            spot.RuleFor(s => s.PricePerHour).GreaterThanOrEqualTo(0);
+            spot.RuleFor(s => s.PricePerHour).GreaterThan(0).WithMessage("Price per hour must be greater than 0.");
             spot.RuleFor(s => s.Floor).GreaterThanOrEqualTo(0);
         });
     }
