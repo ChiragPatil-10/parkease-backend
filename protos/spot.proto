@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+option csharp_namespace = "ParkEase.Spot.Grpc";
+
+package parkease.spot.v1;
+
+// Mirrors ISpotServiceClient (Booking) / the internal transition endpoints on
+// SpotController (Spot): Reserve, Occupy, Release, GetSpot.
+//
+// Internal service authentication (currently X-Internal-Key + X-Actor-Id as
+// HTTP headers) is NOT part of this contract — it travels as gRPC call
+// metadata instead (see SpotClientAuthInterceptor / server-side interceptor).
+// actor_id here is business data (whose booking triggered the transition),
+// not auth — keep it on the message, same as the old X-Actor-Id payload.
+service SpotService {
+  rpc Reserve (SpotTransitionRequest) returns (SpotMessage);
+  rpc Occupy (SpotTransitionRequest) returns (SpotMessage);
+  rpc Release (SpotTransitionRequest) returns (SpotMessage);
+
+  // Returns NOT_FOUND status (not a sentinel field) when the spot doesn't
+  // exist, mirroring the old client's 404 -> null mapping.
+  rpc GetSpot (GetSpotRequest) returns (SpotMessage);
+}
+
+message SpotTransitionRequest {
+  string spot_id  = 1; // Guid, string-encoded
+  string actor_id = 2; // Guid, string-encoded
+
+  // Optional (added after v1, backward compatible: an old client simply omits it and an
+  // old server ignores it). The booking this transition is for, Guid string-encoded.
+  //  - Reserve: stored as the spot's holder. Reserving again with the same booking_id is an
+  //    idempotent success. Empty means "no holder recorded" (legacy behaviour).
+  //  - Release: only frees the spot when the holder is this booking, or the spot has no holder
+  //    (legacy row). A different holder is left untouched. Empty means an unguarded release
+  //    (admin or repair use only).
+  //  - Occupy: ignored; the holder set by Reserve is kept.
+  string booking_id = 3;
+}
+
+message GetSpotRequest {
+  string spot_id = 1; // Guid, string-encoded
+}
+
+message SpotMessage {
+  string spot_id         = 1;  // Guid, string-encoded
+  string lot_id           = 2;  // Guid, string-encoded
+  string manager_id       = 3;  // Guid, string-encoded
+  string spot_number      = 4;
+  int32  floor            = 5;
+  string spot_type        = 6;  // enum as string, matches existing DTO convention
+  string vehicle_type     = 7;  // enum as string, matches existing DTO convention
+  string status           = 8;  // enum as string, matches existing DTO convention
+  bool   is_handicapped   = 9;
+  bool   is_ev_charging   = 10;
+  string price_per_hour   = 11; // decimal encoded as string — protobuf has no
+                                 // native decimal type; string avoids the
+                                 // precision loss double would introduce for money
+  string created_at       = 12; // ISO 8601 string — kept simple for this
+                                 // project rather than pulling in
+                                 // google.protobuf.Timestamp's well-known-types
+                                 // dependency for one field
+  string updated_at       = 13; // ISO 8601 string, see created_at
+}

@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+option csharp_namespace = "ParkEase.ParkingLot.Grpc";
+
+package parkease.parkinglot.v1;
+
+// Mirrors ILotServiceClient — identical interface shape independently
+// declared in both Booking.Application and Spot.Application (per this repo's
+// existing per-service-copy philosophy for cross-service contracts).
+// ParkingLot.API implements ONE server; Booking.Infrastructure AND
+// Spot.Infrastructure each compile their own independent CLIENT copy of this
+// same file — two callers, one callee, one proto.
+service LotService {
+  // Returns NOT_FOUND status (not a sentinel field) when the lot doesn't
+  // exist, mirroring both existing clients' 404 -> null mapping.
+  rpc GetLot (GetLotRequest) returns (LotMessage);
+
+  rpc DecrementAvailable (LotAvailabilityRequest) returns (LotAvailabilityResponse);
+  rpc IncrementAvailable (LotAvailabilityRequest) returns (LotAvailabilityResponse);
+}
+
+message GetLotRequest {
+  string lot_id = 1; // Guid, string-encoded
+}
+
+message LotAvailabilityRequest {
+  string lot_id = 1; // Guid, string-encoded
+}
+
+message LotAvailabilityResponse {
+  int32 available_spots = 1;
+}
+
+// Only the fields both Booking's and Spot's LotDto actually use — deliberately
+// NOT the full LotResponse (name/address/city/lat/lng/pricing/etc. live only
+// in ParkingLot's own REST DTOs and are irrelevant to these two callers).
+message LotMessage {
+  string lot_id          = 1; // Guid, string-encoded
+  string manager_id      = 2; // Guid, string-encoded
+  bool   is_approved     = 3;
+  bool   is_open         = 4;
+  int32  total_spots     = 5;
+  int32  available_spots = 6;
+  string name            = 7; // lot display name; used by Booking for its snapshot
+}

@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+option csharp_namespace = "ParkEase.Vehicle.Grpc";
+
+package parkease.vehicle.v1;
+
+// Mirrors Booking's IVehicleServiceClient.ValidateAsync, backed by Vehicle's
+// internal /internal/vehicles/{id}/validate REST endpoint today.
+service VehicleService {
+  // Returns NOT_FOUND status when the vehicle doesn't exist, mirroring the
+  // existing client's 404 -> null mapping.
+  rpc Validate (ValidateVehicleRequest) returns (VehicleValidationMessage);
+}
+
+message ValidateVehicleRequest {
+  string vehicle_id = 1; // Guid, string-encoded
+}
+
+message VehicleValidationMessage {
+  string vehicle_id   = 1; // Guid, string-encoded
+  string driver_id    = 2; // Guid, string-encoded
+  string vehicle_type = 3; // enum as string, matches existing DTO convention
+  bool   is_electric  = 4;
+  bool   is_active    = 5;
+  string plate_number = 6; // empty when unknown
+}

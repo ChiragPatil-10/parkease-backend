@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Runtime logs (Serilog file sinks)
+logs/
+
+# Secrets and local overrides — never commit these
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.*.local.json
+appsettings.Production.json
+appsettings.Staging.json
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Test results / coverage
+TestResults/
+coverage*.xml

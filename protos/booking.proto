@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+option csharp_namespace = "ParkEase.Booking.Grpc";
+
+package parkease.booking.v1;
+
+// Mirrors Vehicle's IBookingServiceClient.CheckActiveBookingsAsync, backed by
+// Booking's internal /internal/bookings/vehicle/{id}/active-count REST
+// endpoint today. Note: this is the reverse direction of pairs 1, 2, and 4 —
+// here Booking.API is the gRPC SERVER, and Vehicle.Infrastructure is the
+// CLIENT. Booking.API is therefore both a gRPC client (Spot/ParkingLot/Vehicle
+// validate calls) and a gRPC server (this contract) at the same time.
+service ActiveBookingsService {
+  // No NOT_FOUND case here — CheckActiveBookingsAsync always returns a result
+  // (HasActiveBookings: false, ActiveBookingCount: 0 for a vehicle with none),
+  // matching the existing REST endpoint's behavior exactly.
+  rpc CheckActiveBookings (CheckActiveBookingsRequest) returns (ActiveBookingsCheckMessage);
+}
+
+message CheckActiveBookingsRequest {
+  string vehicle_id = 1; // Guid, string-encoded
+}
+
+message ActiveBookingsCheckMessage {
+  bool has_active_bookings  = 1;
+  int32 active_booking_count = 2;
+}

@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+option csharp_namespace = "ParkEase.Auth.Grpc";
+
+package parkease.auth.v1;
+
+// Mirrors Notification's IAuthServiceClient.GetUserContactAsync, backed by
+// Auth's internal /internal/users/{id} REST endpoint today (InternalController).
+service AuthInternalService {
+  // Returns NOT_FOUND status when the user doesn't exist, mirroring the
+  // existing client's failure -> null mapping.
+  rpc GetUserContact (GetUserContactRequest) returns (UserContactMessage);
+}
+
+message GetUserContactRequest {
+  string user_id = 1; // Guid, string-encoded
+}
+
+message UserContactMessage {
+  string user_id   = 1; // Guid, string-encoded
+  string email     = 2;
+  string full_name = 3;
+}
