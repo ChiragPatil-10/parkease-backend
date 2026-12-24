@@ -22,7 +22,7 @@ public interface ISpotService
     Task DeleteAsync(Guid spotId, Guid requesterId, bool isAdmin, string? ipAddress, CancellationToken ct = default);
     /// <summary>Reserves a spot for a booking. Same booking again is an idempotent success; another holder fails (409).</summary>
     Task<SpotResponse> ReserveAsync(Guid spotId, Guid actorId, Guid? bookingId, string? ipAddress, CancellationToken ct = default);
-    Task<SpotResponse> OccupyAsync(Guid spotId, Guid actorId, string? ipAddress, CancellationToken ct = default);
+    Task<SpotResponse> OccupyAsync(Guid spotId, Guid actorId, Guid? bookingId, string? ipAddress, CancellationToken ct = default);
 
     /// <summary>
     /// Guarded, idempotent release. Available: success, no change. A different holder: NotHeld, no change.

@@ -146,20 +146,20 @@ public class SpotBookingIdContractTests
     }
 
     [Test]
-    public async Task TheClient_SendsTheBookingId_OnReserveAndRelease_ButNotOnOccupy()
+    public async Task TheClient_SendsTheBookingId_OnReserveReleaseAndOccupy()
     {
         var (client, _, sent) = Build(_ => Ok(ASpot()));
         var spot = Guid.NewGuid(); var actor = Guid.NewGuid(); var booking = Guid.NewGuid();
 
         await client.ReserveAsync(spot, actor, booking);
         await client.ReleaseAsync(spot, actor, booking);
-        await client.OccupyAsync(spot, actor);
+        await client.OccupyAsync(spot, actor, booking);
 
         Assert.Multiple(() =>
         {
             Assert.That(sent[0].BookingId, Is.EqualTo(booking.ToString()));
             Assert.That(sent[1].BookingId, Is.EqualTo(booking.ToString()));
-            Assert.That(sent[2].BookingId, Is.EqualTo(string.Empty));
+            Assert.That(sent[2].BookingId, Is.EqualTo(booking.ToString()));
             Assert.That(sent.Select(s => s.ActorId), Is.All.EqualTo(actor.ToString()), "actor_id stays the driver id");
         });
     }
@@ -170,6 +170,23 @@ public class SpotBookingIdContractTests
         var (client, _, _) = Build(_ => Fails(StatusCode.FailedPrecondition));
 
         Assert.ThrowsAsync<SpotNotHeldException>(() => client.ReleaseAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [TestCase(StatusCode.FailedPrecondition)]
+    [TestCase(StatusCode.Aborted)]
+    public void TheClient_MapsARefusedOccupy_ToAConflict(StatusCode code)
+    {
+        var (client, _, _) = Build(_ => Fails(code));
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => client.OccupyAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+    }
+
+    [Test]
+    public void TheClient_MapsSpotsFailedPreconditionOnOccupy_ButNotAnOutage()
+    {
+        var (client, _, _) = Build(_ => Fails(StatusCode.Unavailable));
+
+        Assert.ThrowsAsync<RpcException>(() => client.OccupyAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
     }
 
     [Test]

@@ -137,12 +137,26 @@ public sealed class ParkingSpot
         return true;
     }
 
-    public void Occupy()
+    /// <summary>
+    /// Occupies a reserved spot. Only the booking that holds the spot may occupy it; the guard is skipped when
+    /// no booking id is given (admin or repair use) or the row has no recorded holder (legacy).
+    /// Returns true when the status changed, false when this same booking already occupies the spot
+    /// (an idempotent retry: nothing changes, nothing to publish).
+    /// </summary>
+    public bool Occupy(Guid? bookingId = null)
     {
+        if (bookingId.HasValue && ReservedByBookingId.HasValue && ReservedByBookingId != bookingId)
+            throw new InvalidOperationException("Spot is not held by this booking.");
+
+        if (Status == SpotStatus.Occupied && bookingId.HasValue && ReservedByBookingId == bookingId)
+            return false;
+
         if (Status != SpotStatus.Reserved)
             throw new InvalidOperationException("Spot can only be occupied from Reserved status.");
+
         Status    = SpotStatus.Occupied;
         UpdatedAt = DateTime.UtcNow;
+        return true;
     }
 
     public void Release()

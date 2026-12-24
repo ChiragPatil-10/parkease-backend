@@ -214,10 +214,13 @@ public sealed class BookingService : IBookingService
         var booking = await GetOrThrowAsync(bookingId, ct);
         EnsureOwnership(booking, driverId);
 
+        // Before the Spot call: a booking that cannot be checked in must never change the spot.
+        booking.EnsureCanCheckIn();
+
         // Synchronous call — if Spot Service rejects this, the exception propagates
         // straight back to the caller (the driver is standing at the gate; this is
         // not a fire-and-forget workflow step like the saga's other transitions).
-        await _spotClient.OccupyAsync(booking.SpotId, driverId, ct);
+        await _spotClient.OccupyAsync(booking.SpotId, driverId, booking.BookingId, ct);
 
         booking.CheckIn();
         await _repo.UpdateAsync(booking, ct);

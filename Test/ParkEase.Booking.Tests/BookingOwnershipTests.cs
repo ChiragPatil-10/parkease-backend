@@ -109,7 +109,40 @@ public class BookingOwnershipTests
         _saga.Verify(s => s.SendAsync(It.IsAny<CancelBookingCommand>(), It.IsAny<CancellationToken>()), Times.Once);
 
         await _service.CheckInAsync(_booking.BookingId, OwnerId);
-        _spots.Verify(s => s.OccupyAsync(_booking.SpotId, OwnerId, It.IsAny<CancellationToken>()), Times.Once);
+        _spots.Verify(s => s.OccupyAsync(_booking.SpotId, OwnerId, _booking.BookingId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // ── Check-in has no side effect unless it is allowed ─────────────────────
+
+    [TestCase(BookingStatus.Pending)]
+    [TestCase(BookingStatus.CheckedIn)]
+    [TestCase(BookingStatus.Completed)]
+    [TestCase(BookingStatus.Cancelled)]
+    public void CheckIn_InTheWrongStatus_IsRefused_BeforeSpotIsCalled(BookingStatus status)
+    {
+        var booking = BookingEntity.Create(OwnerId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            VehicleType.FourWheeler, Now.AddMinutes(10), 20m, Guid.NewGuid().ToString());
+        if (status == BookingStatus.Cancelled) booking.Cancel("x");
+        if (status is BookingStatus.CheckedIn or BookingStatus.Completed) { booking.Confirm(); booking.CheckIn(); }
+        if (status == BookingStatus.Completed) booking.Complete(20m);
+        _repo.Setup(r => r.GetByIdAsync(booking.BookingId, It.IsAny<CancellationToken>())).ReturnsAsync(booking);
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => _service.CheckInAsync(booking.BookingId, OwnerId));
+
+        _spots.VerifyNoOtherCalls();
+        Assert.That(booking.Status, Is.EqualTo(status));
+    }
+
+    [Test]
+    public void CheckIn_WhenSpotRefuses_LeavesTheBookingConfirmed()
+    {
+        _spots.Setup(s => s.OccupyAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+              .ThrowsAsync(new InvalidOperationException("not held"));
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => _service.CheckInAsync(_booking.BookingId, OwnerId));
+
+        Assert.That(_booking.Status, Is.EqualTo(BookingStatus.Confirmed));
+        _repo.Verify(r => r.UpdateAsync(It.IsAny<BookingEntity>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ── HTTP shape ────────────────────────────────────────────────────────────

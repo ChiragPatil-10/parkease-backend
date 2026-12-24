@@ -165,7 +165,7 @@ public class SpotHolderTests
     {
         var first = Guid.NewGuid();
         await _service.ReserveAsync(_spot.SpotId, Actor, first, null);
-        await _service.OccupyAsync(_spot.SpotId, Actor, null);
+        await _service.OccupyAsync(_spot.SpotId, Actor, null, null);
 
         Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.ReserveAsync(_spot.SpotId, Actor, Guid.NewGuid(), null));
@@ -195,7 +195,7 @@ public class SpotHolderTests
         var booking = Guid.NewGuid();
         await _service.ReserveAsync(_spot.SpotId, Actor, booking, null);
 
-        await _service.OccupyAsync(_spot.SpotId, Actor, null);
+        await _service.OccupyAsync(_spot.SpotId, Actor, null, null);
 
         Assert.Multiple(() =>
         {
@@ -203,6 +203,47 @@ public class SpotHolderTests
             Assert.That(_spot.ReservedByBookingId, Is.EqualTo(booking));
             Assert.That(_spot.ReservedAt, Is.Not.Null);
         });
+    }
+
+    [Test]
+    public async Task Occupy_ByAnotherBooking_IsRefused_AndChangesNothing()
+    {
+        var holder = Guid.NewGuid();
+        await _service.ReserveAsync(_spot.SpotId, Actor, holder, null);
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.OccupyAsync(_spot.SpotId, Actor, Guid.NewGuid(), null));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_spot.Status, Is.EqualTo(SpotStatus.Reserved));
+            Assert.That(_spot.ReservedByBookingId, Is.EqualTo(holder));
+            Assert.That(_events.Published.Any(e => e.Type == nameof(SpotOccupiedEvent)), Is.False);
+        });
+        await _service.OccupyAsync(_spot.SpotId, Actor, holder, null);
+        Assert.That(_spot.Status, Is.EqualTo(SpotStatus.Occupied), "the real holder can still check in");
+    }
+
+    [Test]
+    public async Task Occupy_SameBookingTwice_IsAnIdempotentSuccess_PublishedOnce()
+    {
+        var holder = Guid.NewGuid();
+        await _service.ReserveAsync(_spot.SpotId, Actor, holder, null);
+
+        await _service.OccupyAsync(_spot.SpotId, Actor, holder, null);
+        await _service.OccupyAsync(_spot.SpotId, Actor, holder, null);
+
+        Assert.That(_events.Published.Count(e => e.Type == nameof(SpotOccupiedEvent)), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Occupy_OfALegacyReservationWithoutAHolder_StillWorks()
+    {
+        await _service.ReserveAsync(_spot.SpotId, Actor, null, null);
+
+        await _service.OccupyAsync(_spot.SpotId, Actor, Guid.NewGuid(), null);
+
+        Assert.That(_spot.Status, Is.EqualTo(SpotStatus.Occupied));
     }
 
     // ── Release ──────────────────────────────────────────────────────────────
@@ -231,7 +272,7 @@ public class SpotHolderTests
     {
         var holder = Guid.NewGuid();
         await _service.ReserveAsync(_spot.SpotId, Actor, holder, null);
-        await _service.OccupyAsync(_spot.SpotId, Actor, null);
+        await _service.OccupyAsync(_spot.SpotId, Actor, null, null);
 
         var result = await _service.ReleaseAsync(_spot.SpotId, Actor, Guid.NewGuid(), null);
 

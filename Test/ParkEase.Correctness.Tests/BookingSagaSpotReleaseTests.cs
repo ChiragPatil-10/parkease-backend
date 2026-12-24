@@ -60,7 +60,7 @@ public class BookingSagaSpotReleaseTests
             return Task.FromResult((SpotDto)null!);
         }
 
-        public Task<SpotDto> OccupyAsync(Guid spotId, Guid actorId, CancellationToken ct = default)
+        public Task<SpotDto> OccupyAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default)
             => Task.FromResult((SpotDto)null!);
 
         public Task<SpotDto> ReleaseAsync(Guid spotId, Guid actorId, Guid bookingId, CancellationToken ct = default)
