@@ -18,10 +18,22 @@ service ActiveBookingsService {
 
   // The same question for a parking lot, asked by ParkingLot before a lot is deleted.
   rpc CheckActiveLotBookings (CheckActiveLotBookingsRequest) returns (ActiveBookingsCheckMessage);
+
+  // Who manages the lot of a booking. Asked by Payment before it shows a payment to a manager.
+  // NOT_FOUND when the booking or its lot does not exist.
+  rpc GetBookingManager (GetBookingManagerRequest) returns (GetBookingManagerResponse);
 }
 
 message CheckActiveBookingsRequest {
   string vehicle_id = 1; // Guid, string-encoded
+}
+
+message GetBookingManagerRequest {
+  string booking_id = 1; // Guid, string-encoded
+}
+
+message GetBookingManagerResponse {
+  string manager_id = 1; // Guid, string-encoded: the manager of the lot that was booked
 }
 
 message CheckActiveLotBookingsRequest {

@@ -4,6 +4,7 @@ using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using ParkEase.Booking.Grpc;
 using ParkEase.Payment.Application.Interfaces;
 using ParkEase.Payment.Application.Options;
 using ParkEase.Payment.Application.Services;
@@ -11,6 +12,7 @@ using ParkEase.Payment.Infrastructure.Consumers;
 using ParkEase.Payment.Infrastructure.Events;
 using ParkEase.Payment.Infrastructure.Filters;
 using ParkEase.Payment.Infrastructure.Gateway;
+using ParkEase.Payment.Infrastructure.GrpcClients;
 using ParkEase.Payment.Infrastructure.Persistence;
 using ParkEase.Payment.Infrastructure.Persistence.Repositories;
 using ParkEase.Payment.Infrastructure.Services;
@@ -57,6 +59,14 @@ public static class ServiceCollectionExtensions
         });
         services.AddScoped<IPaymentSettlementService, PaymentSettlementService>();
         services.AddScoped<PaymentService>();
+
+        // ── 5b. Booking gRPC client: which manager owns the lot of a booking ──────
+        services.AddSingleton<InternalKeyClientInterceptor>();
+        services.AddGrpcClient<ActiveBookingsService.ActiveBookingsServiceClient>(o =>
+        {
+            o.Address = new Uri(config["BookingService:GrpcBaseUrl"] ?? "http://localhost:6199");
+        }).AddInterceptor<InternalKeyClientInterceptor>();
+        services.AddScoped<IBookingManagerLookup, BookingManagerLookup>();
         services.AddScoped<PaymentWebhookService>();
 
         // ── 6. MassTransit + RabbitMQ + consumers ─────────────────────────────────

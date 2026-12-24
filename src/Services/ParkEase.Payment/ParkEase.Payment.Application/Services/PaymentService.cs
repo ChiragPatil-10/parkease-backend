@@ -1,4 +1,5 @@
 using ParkEase.Payment.Application.DTOs;
+using ParkEase.Payment.Application.Exceptions;
 using ParkEase.Payment.Application.Interfaces;
 using ParkEase.Payment.Application.Options;
 using ParkEase.Payment.Application.Security;
@@ -13,45 +14,76 @@ public sealed class PaymentService
     private readonly IPaymentGatewayClient     _gateway;
     private readonly IPaymentSettlementService _settlement;
     private readonly RazorpayOptions           _razorpay;
+    private readonly IBookingManagerLookup     _managers;
 
     public PaymentService(
         IPaymentRepository repo,
         IPaymentGatewayClient gateway,
         IPaymentSettlementService settlement,
-        RazorpayOptions razorpay)
+        RazorpayOptions razorpay,
+        IBookingManagerLookup managers)
     {
         _repo       = repo;
         _gateway    = gateway;
         _settlement = settlement;
         _razorpay   = razorpay;
+        _managers   = managers;
     }
 
     /// <summary>
-    /// Driver-facing lookup by booking. Managers/Admins may view any payment;
-    /// a Driver may only view their own.
+    /// Lookup by booking. A driver may only view their own payment, a manager only those of their own lots.
     /// </summary>
     public async Task<PaymentResponse> GetByBookingIdAsync(
         Guid bookingId,
         Guid requesterId,
-        bool requesterIsPrivileged,
+        PaymentViewer viewer,
         CancellationToken ct = default)
     {
         var payment = await _repo.GetByBookingIdAsync(bookingId, ct)
             ?? throw new KeyNotFoundException($"No payment found for booking '{bookingId}'.");
 
-        if (!requesterIsPrivileged && payment.DriverId != requesterId)
+        if (viewer == PaymentViewer.Driver && payment.DriverId != requesterId)
             throw new UnauthorizedAccessException("You do not own this payment.");
 
-        return ToResponse(payment, includeRawFailureReason: requesterIsPrivileged);
+        if (viewer == PaymentViewer.Manager && !await ManagesLotOfAsync(payment, requesterId, ct))
+            throw new KeyNotFoundException($"No payment found for booking '{bookingId}'.");
+
+        return ToResponse(payment, includeRawFailureReason: viewer != PaymentViewer.Driver);
     }
 
-    /// <summary>Manager/Admin-only lookup by payment id — enforced at the controller via [Authorize(Roles=...)].</summary>
-    public async Task<PaymentResponse> GetByIdAsync(Guid paymentId, CancellationToken ct = default)
+    /// <summary>
+    /// Lookup by payment id for a manager (payments of their own lots) or an admin. Drivers cannot reach it:
+    /// the controller has [Authorize(Roles = "Manager,Admin")].
+    /// </summary>
+    public async Task<PaymentResponse> GetByIdAsync(
+        Guid paymentId, Guid requesterId, PaymentViewer viewer, CancellationToken ct = default)
     {
         var payment = await _repo.GetByIdAsync(paymentId, ct)
             ?? throw new KeyNotFoundException($"Payment '{paymentId}' not found.");
 
+        if (viewer != PaymentViewer.Admin && !await ManagesLotOfAsync(payment, requesterId, ct))
+            throw new KeyNotFoundException($"Payment '{paymentId}' not found.");
+
         return ToResponse(payment, includeRawFailureReason: true);
+    }
+
+    public const string OwnerUnknownMessage =
+        "We couldn't check who manages this lot right now. Please try again in a moment.";
+
+    /// <summary>
+    /// Somebody else's payment looks exactly like a missing one (404), so ids cannot be probed. When Booking
+    /// cannot be asked nothing is shown (503).
+    /// </summary>
+    private async Task<bool> ManagesLotOfAsync(PaymentEntity payment, Guid managerId, CancellationToken ct)
+    {
+        try
+        {
+            return await _managers.GetManagerIdAsync(payment.BookingId, ct) == managerId;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            throw new ServiceUnavailableException(OwnerUnknownMessage, ex);
+        }
     }
 
     /// <summary>

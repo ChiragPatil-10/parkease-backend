@@ -41,6 +41,17 @@ public sealed class ActiveBookingsGrpcService : ActiveBookingsService.ActiveBook
         return ToMessage(await _service.CheckActiveLotBookingsAsync(lotId, context.CancellationToken));
     }
 
+    public override async Task<GetBookingManagerResponse> GetBookingManager(
+        GetBookingManagerRequest request, ServerCallContext context)
+    {
+        var bookingId = ParseGuid(request.BookingId, nameof(request.BookingId));
+
+        var managerId = await _service.GetManagerIdAsync(bookingId, context.CancellationToken)
+            ?? throw new RpcException(new Status(StatusCode.NotFound, "The booking or its lot was not found."));
+
+        return new GetBookingManagerResponse { ManagerId = managerId.ToString() };
+    }
+
     private static ActiveBookingsCheckMessage ToMessage(ActiveBookingsCheck result) => new()
     {
         HasActiveBookings  = result.HasActiveBookings,

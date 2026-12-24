@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ParkEase.Payment.Application.DTOs;
+using ParkEase.Payment.Application.Exceptions;
 using ParkEase.Payment.Application.Interfaces;
 
 namespace ParkEase.Payment.API.Middleware;
@@ -46,6 +47,7 @@ public sealed class ExceptionHandlingMiddleware
         {
             DbUpdateConcurrencyException    _  => (HttpStatusCode.Conflict,           "Payment was modified concurrently — please retry."),
             PaymentGatewayException         _  => (HttpStatusCode.BadGateway,         "The payment gateway could not confirm the payment. Nothing was changed; please retry."),
+            ServiceUnavailableException     e  => (HttpStatusCode.ServiceUnavailable, e.Message),
             InvalidOperationException       e  => (HttpStatusCode.Conflict,           e.Message),
             UnauthorizedAccessException     e  => (HttpStatusCode.Forbidden,          e.Message),
             ArgumentException               e  => (HttpStatusCode.BadRequest,         e.Message),

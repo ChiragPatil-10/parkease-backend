@@ -39,6 +39,9 @@ public interface IBookingService
     /// <summary>Backs GET /internal/bookings/vehicle/{vehicleId}/active-count for Vehicle Service.</summary>
     Task<ActiveBookingsCheck> CheckActiveBookingsAsync(Guid vehicleId, CancellationToken ct = default);
 
+    /// <summary>The manager of the booked lot, or null when the booking or its lot does not exist.</summary>
+    Task<Guid?> GetManagerIdAsync(Guid bookingId, CancellationToken ct = default);
+
     /// <summary>Asked by ParkingLot before a lot is deleted.</summary>
     Task<ActiveBookingsCheck> CheckActiveLotBookingsAsync(Guid lotId, CancellationToken ct = default);
 }

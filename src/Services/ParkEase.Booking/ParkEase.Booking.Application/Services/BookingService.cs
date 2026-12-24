@@ -331,6 +331,12 @@ public sealed class BookingService : IBookingService
         return new ActiveBookingsCheck(HasActiveBookings: count > 0, ActiveBookingCount: count);
     }
 
+    public async Task<Guid?> GetManagerIdAsync(Guid bookingId, CancellationToken ct = default)
+    {
+        var booking = await _repo.GetByIdAsync(bookingId, ct);
+        return booking is null ? null : (await _lotClient.GetLotAsync(booking.LotId, ct))?.ManagerId;
+    }
+
     public async Task<ActiveBookingsCheck> CheckActiveLotBookingsAsync(Guid lotId, CancellationToken ct = default)
     {
         var count = await _repo.CountActiveByLotIdAsync(lotId, ct);

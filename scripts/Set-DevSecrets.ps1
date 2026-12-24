@@ -55,7 +55,7 @@ $services = [ordered]@{
 }
 # services that call or serve the internal gRPC/HTTP endpoints (need the shared internal key)
 $needsInternalKey = 'ParkEase.Auth', 'ParkEase.Booking', 'ParkEase.Notification',
-                    'ParkEase.ParkingLot', 'ParkEase.Spot', 'ParkEase.Vehicle'
+                    'ParkEase.ParkingLot', 'ParkEase.Payment', 'ParkEase.Spot', 'ParkEase.Vehicle'
 $needsRabbitMq    = 'ParkEase.Auth', 'ParkEase.Booking', 'ParkEase.Notification',
                     'ParkEase.Payment', 'ParkEase.Spot', 'ParkEase.Vehicle'
 

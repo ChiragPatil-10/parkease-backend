@@ -24,7 +24,7 @@ public class PaymentFailureReasonTests
         var gateway   = new FakeGateway();
         var settlement = new PaymentSettlementService(
             _repo, gateway, new RecordingPublisher(), NullLogger<PaymentSettlementService>.Instance);
-        _service = new PaymentService(_repo, gateway, settlement, Secrets.Options());
+        _service = new PaymentService(_repo, gateway, settlement, Secrets.Options(), new FakeManagers());
     }
 
     private PaymentEntity SeedFailed()
@@ -48,7 +48,7 @@ public class PaymentFailureReasonTests
     {
         var p = SeedFailed();
 
-        var r = await _service.GetByBookingIdAsync(p.BookingId, DriverId, requesterIsPrivileged: false);
+        var r = await _service.GetByBookingIdAsync(p.BookingId, DriverId, PaymentViewer.Driver);
 
         Assert.That(r.FailureReason, Is.EqualTo("Payment could not be set up."));
         Assert.That(r.FailureReason, Does.Not.Contain("Razorpay"));
@@ -60,7 +60,7 @@ public class PaymentFailureReasonTests
     {
         var p = SeedRefundFailed();
 
-        var r = await _service.GetByBookingIdAsync(p.BookingId, DriverId, requesterIsPrivileged: false);
+        var r = await _service.GetByBookingIdAsync(p.BookingId, DriverId, PaymentViewer.Driver);
 
         Assert.That(r.FailureReason, Is.EqualTo("Your refund could not be completed automatically."));
         Assert.That(r.FailureReason, Does.Not.Contain("timed out"));
@@ -73,8 +73,8 @@ public class PaymentFailureReasonTests
         var failed = SeedFailed();
         var refundFailed = SeedRefundFailed();
 
-        var byBooking = await _service.GetByBookingIdAsync(failed.BookingId, Guid.NewGuid(), requesterIsPrivileged: true);
-        var byId      = await _service.GetByIdAsync(refundFailed.PaymentId);
+        var byBooking = await _service.GetByBookingIdAsync(failed.BookingId, Guid.NewGuid(), PaymentViewer.Admin);
+        var byId      = await _service.GetByIdAsync(refundFailed.PaymentId, Guid.NewGuid(), PaymentViewer.Admin);
 
         Assert.Multiple(() =>
         {
@@ -90,13 +90,13 @@ public class PaymentFailureReasonTests
         p.MarkPaid("pay_2");
         _repo.Seed(p);
 
-        var asDriver  = await _service.GetByBookingIdAsync(p.BookingId, DriverId, false);
-        var asManager = await _service.GetByBookingIdAsync(p.BookingId, Guid.NewGuid(), true);
+        var asDriver  = await _service.GetByBookingIdAsync(p.BookingId, DriverId, PaymentViewer.Driver);
+        var asAdmin = await _service.GetByBookingIdAsync(p.BookingId, Guid.NewGuid(), PaymentViewer.Admin);
 
         Assert.Multiple(() =>
         {
             Assert.That(asDriver.FailureReason, Is.Null);
-            Assert.That(asManager.FailureReason, Is.Null);
+            Assert.That(asAdmin.FailureReason, Is.Null);
         });
     }
 
@@ -108,7 +108,7 @@ public class PaymentFailureReasonTests
         var gateway = new FakeGateway { PaymentToReturn = new("pay_3", "order_3", "captured", 2000, "INR") };
         var settlement = new PaymentSettlementService(
             _repo, gateway, new RecordingPublisher(), NullLogger<PaymentSettlementService>.Instance);
-        var service = new PaymentService(_repo, gateway, settlement, Secrets.Options());
+        var service = new PaymentService(_repo, gateway, settlement, Secrets.Options(), new FakeManagers());
 
         var r = await service.VerifyAsync(new()
         {

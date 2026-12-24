@@ -23,15 +23,16 @@ public sealed class PaymentController : ControllerBase
         _service = service;
     }
 
-    /// <summary>Driver sees their own payment status; Manager/Admin may view any.</summary>
+    /// <summary>A driver sees their own payment, a manager those of their own lots, an admin any.</summary>
     [HttpGet("booking/{bookingId:guid}")]
     [ProducesResponseType(typeof(ApiResponse<PaymentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetByBooking(Guid bookingId, CancellationToken ct)
     {
         var result = await _service.GetByBookingIdAsync(
-            bookingId, GetCurrentUserId(), IsPrivileged(), ct);
+            bookingId, GetCurrentUserId(), GetViewer(), ct);
 
         return Ok(ApiResponse<PaymentResponse>.Ok(result));
     }
@@ -55,14 +56,15 @@ public sealed class PaymentController : ControllerBase
         return Ok(ApiResponse<PaymentResponse>.Ok(result, "Payment confirmed."));
     }
 
-    /// <summary>Manager/Admin only.</summary>
+    /// <summary>Manager (payments of their own lots) or Admin (any).</summary>
     [Authorize(Roles = "Manager,Admin")]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<PaymentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
-        var result = await _service.GetByIdAsync(id, ct);
+        var result = await _service.GetByIdAsync(id, GetCurrentUserId(), GetViewer(), ct);
         return Ok(ApiResponse<PaymentResponse>.Ok(result));
     }
 
@@ -77,5 +79,7 @@ public sealed class PaymentController : ControllerBase
         return Guid.Parse(sub);
     }
 
-    private bool IsPrivileged() => User.IsInRole("Manager") || User.IsInRole("Admin");
+    private PaymentViewer GetViewer() =>
+        User.IsInRole("Admin")   ? PaymentViewer.Admin :
+        User.IsInRole("Manager") ? PaymentViewer.Manager : PaymentViewer.Driver;
 }

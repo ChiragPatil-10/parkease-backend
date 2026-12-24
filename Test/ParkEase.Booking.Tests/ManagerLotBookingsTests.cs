@@ -69,6 +69,21 @@ public class ManagerLotBookingsTests
         return b;
     }
 
+    // ── The manager of a booking (asked by Payment, PD-07) ───────────────────
+
+    [Test]
+    public async Task ManagerOfABooking_IsTheManagerOfItsLot_AndUnknownWhenEitherIsMissing()
+    {
+        var booking = Booking(BookingStatus.Confirmed);
+        _repo.Setup(r => r.GetByIdAsync(booking.BookingId, It.IsAny<CancellationToken>())).ReturnsAsync(booking);
+
+        Assert.That(await _service.GetManagerIdAsync(booking.BookingId), Is.EqualTo(ManagerId));
+        Assert.That(await _service.GetManagerIdAsync(Guid.NewGuid()), Is.Null);
+
+        _lots.Setup(l => l.GetLotAsync(LotId, It.IsAny<CancellationToken>())).ReturnsAsync((LotDto?)null);
+        Assert.That(await _service.GetManagerIdAsync(booking.BookingId), Is.Null);
+    }
+
     // ── Ownership ────────────────────────────────────────────────────────────
 
     [Test]
