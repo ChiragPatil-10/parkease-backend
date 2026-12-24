@@ -33,6 +33,8 @@ public class ParkingLotEntity
     public Guid     ManagerId       { get; private set; }
     public DateTime CreatedAt       { get; private set; }
     public DateTime UpdatedAt       { get; private set; }
+    /// <summary>Set when the lot was deleted. An archived lot is hidden from every query.</summary>
+    public DateTime? ArchivedAt     { get; private set; }
 
     private ParkingLotEntity() { }
 
@@ -185,6 +187,14 @@ public class ParkingLotEntity
 
         IsOpen    = !IsOpen;
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Deletes the lot for everyone, but keeps the row for its past bookings and payments.</summary>
+    public void Archive()
+    {
+        ArchivedAt = DateTime.UtcNow;
+        IsOpen     = false;
+        UpdatedAt  = ArchivedAt.Value;
     }
 
     /// <summary>Takes over the counts of the Spot service. Returns false when nothing changed.</summary>

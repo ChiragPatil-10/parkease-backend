@@ -331,6 +331,12 @@ public sealed class BookingService : IBookingService
         return new ActiveBookingsCheck(HasActiveBookings: count > 0, ActiveBookingCount: count);
     }
 
+    public async Task<ActiveBookingsCheck> CheckActiveLotBookingsAsync(Guid lotId, CancellationToken ct = default)
+    {
+        var count = await _repo.CountActiveByLotIdAsync(lotId, ct);
+        return new ActiveBookingsCheck(HasActiveBookings: count > 0, ActiveBookingCount: count);
+    }
+
     // ── Private helpers ────────────────────────────────────────────────────────
 
     /// <summary>Maps the entity and, while it is awaiting payment, adds the time it will be cancelled if unpaid.</summary>

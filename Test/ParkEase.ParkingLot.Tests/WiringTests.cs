@@ -47,6 +47,7 @@ public class WiringTests
         using var scope = provider.CreateScope();
 
         Assert.DoesNotThrow(() => scope.ServiceProvider.GetRequiredService<IParkingLotService>());
+        Assert.That(scope.ServiceProvider.GetRequiredService<ILotBookingsClient>(), Is.TypeOf<LotBookingsClient>());
         Assert.That(scope.ServiceProvider.GetRequiredService<IManagerNameResolver>(),
             Is.TypeOf<AuthManagerNameResolver>());
         Assert.That(scope.ServiceProvider.GetRequiredService<AuthInternalService.AuthInternalServiceClient>(), Is.Not.Null);

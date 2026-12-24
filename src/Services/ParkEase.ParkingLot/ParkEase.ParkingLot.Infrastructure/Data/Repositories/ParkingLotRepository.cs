@@ -128,10 +128,4 @@ public sealed class ParkingLotRepository : IParkingLotRepository
             }
         }
     }
-
-    public async Task DeleteAsync(ParkingLotEntity lot, CancellationToken ct = default)
-    {
-        _db.ParkingLots.Remove(lot);
-        await _db.SaveChangesAsync(ct);
-    }
 }

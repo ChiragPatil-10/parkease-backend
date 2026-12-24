@@ -47,12 +47,15 @@ public sealed class BookingRepository : IBookingRepository
     }
 
     public Task<int> CountActiveByVehicleIdAsync(Guid vehicleId, CancellationToken ct = default)
-        => _db.Bookings.CountAsync(
-            b => b.VehicleId == vehicleId &&
-                 (b.Status == BookingStatus.Pending ||
-                  b.Status == BookingStatus.Confirmed ||
-                  b.Status == BookingStatus.CheckedIn),
-            ct);
+        => Active.CountAsync(b => b.VehicleId == vehicleId, ct);
+
+    public Task<int> CountActiveByLotIdAsync(Guid lotId, CancellationToken ct = default)
+        => Active.CountAsync(b => b.LotId == lotId, ct);
+
+    private IQueryable<BookingEntity> Active => _db.Bookings.Where(
+        b => b.Status == BookingStatus.Pending ||
+             b.Status == BookingStatus.Confirmed ||
+             b.Status == BookingStatus.CheckedIn);
 
     public Task<BookingEntity?> GetByIdempotencyKeyAsync(
         Guid driverId, string idempotencyKey, CancellationToken ct = default)

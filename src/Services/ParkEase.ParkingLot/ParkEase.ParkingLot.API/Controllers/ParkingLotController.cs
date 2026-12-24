@@ -70,9 +70,15 @@ public sealed class ParkingLotController : ControllerBase
             "Parking lot updated. Coordinates re-resolved if address changed."));
     }
 
+    /// <summary>
+    /// Deletes a lot that has no active booking (409 otherwise). The row is kept as archived, so past bookings
+    /// and payments still make sense; no endpoint shows it any more.
+    /// </summary>
     [Authorize(Roles = "Manager,Admin")]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var isAdmin = User.IsInRole("Admin");

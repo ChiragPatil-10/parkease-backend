@@ -17,6 +17,7 @@ public sealed class ParkingLotService : IParkingLotService
     private readonly IEventPublisher       _events;
     private readonly IMapper               _mapper;
     private readonly IManagerNameResolver  _managerNames;
+    private readonly ILotBookingsClient    _bookings;
     private readonly ILogger<ParkingLotService> _logger;
 
     private static readonly DistributedCacheEntryOptions CacheOptions = new()
@@ -31,6 +32,7 @@ public sealed class ParkingLotService : IParkingLotService
         IEventPublisher       events,
         IMapper               mapper,
         IManagerNameResolver  managerNames,
+        ILotBookingsClient    bookings,
         ILogger<ParkingLotService> logger)
     {
         _repo     = repo;
@@ -39,11 +41,17 @@ public sealed class ParkingLotService : IParkingLotService
         _events   = events;
         _mapper   = mapper;
         _managerNames = managerNames;
+        _bookings = bookings;
         _logger   = logger;
     }
 
     public const string AddressNotFoundMessage =
         "We couldn't find this address on the map. Add more detail, such as the street, city and country.";
+
+    public const string HasActiveBookingsMessage =
+        "This lot has active bookings. Close the lot to stop new bookings, and delete it once they are finished.";
+    public const string BookingsUnknownMessage =
+        "We couldn't check this lot's bookings right now. Please try again in a moment.";
 
     // ── CRUD ──────────────────────────────────────────────────────────────
 
@@ -139,8 +147,24 @@ public sealed class ParkingLotService : IParkingLotService
         if (!isAdmin)
             EnsureOwnership(lot, requesterId);
 
-        await _repo.DeleteAsync(lot, ct);
+        // Drivers who paid for a spot here, or are parked here, must be able to finish first.
+        int active;
+        try
+        {
+            active = await _bookings.CountActiveAsync(lotId, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            throw new ServiceUnavailableException(BookingsUnknownMessage, ex);
+        }
+
+        if (active > 0)
+            throw new InvalidOperationException(HasActiveBookingsMessage);
+
+        await ModifyOrThrowAsync(lotId, l => l.Archive(), ct);
         await InvalidateAvailabilityCacheAsync(lotId);
+
+        _logger.LogInformation("Parking lot {LotId} deleted (archived) by {RequesterId}", lotId, requesterId);
     }
 
     // ── Status ────────────────────────────────────────────────────────────

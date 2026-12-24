@@ -1,4 +1,5 @@
 using Grpc.Core;
+using ParkEase.Booking.Application.DTOs;
 using ParkEase.Booking.Application.Interfaces;
 using ParkEase.Booking.Grpc;
 
@@ -29,14 +30,22 @@ public sealed class ActiveBookingsGrpcService : ActiveBookingsService.ActiveBook
     {
         var vehicleId = ParseGuid(request.VehicleId, nameof(request.VehicleId));
 
-        var result = await _service.CheckActiveBookingsAsync(vehicleId, context.CancellationToken);
-
-        return new ActiveBookingsCheckMessage
-        {
-            HasActiveBookings  = result.HasActiveBookings,
-            ActiveBookingCount = result.ActiveBookingCount,
-        };
+        return ToMessage(await _service.CheckActiveBookingsAsync(vehicleId, context.CancellationToken));
     }
+
+    public override async Task<ActiveBookingsCheckMessage> CheckActiveLotBookings(
+        CheckActiveLotBookingsRequest request, ServerCallContext context)
+    {
+        var lotId = ParseGuid(request.LotId, nameof(request.LotId));
+
+        return ToMessage(await _service.CheckActiveLotBookingsAsync(lotId, context.CancellationToken));
+    }
+
+    private static ActiveBookingsCheckMessage ToMessage(ActiveBookingsCheck result) => new()
+    {
+        HasActiveBookings  = result.HasActiveBookings,
+        ActiveBookingCount = result.ActiveBookingCount,
+    };
 
     private static Guid ParseGuid(string value, string fieldName)
     {
