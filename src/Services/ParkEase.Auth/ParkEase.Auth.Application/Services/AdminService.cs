@@ -20,6 +20,8 @@ public sealed class AdminService : IAdminService
     public const string CannotSuspendSelf        = "You can't suspend your own account.";
     public const string CannotSuspendAdmin       = "Admin accounts can't be suspended here.";
     public const string OnlyActiveCanBeSuspended = "Only active users can be suspended.";
+    public const string CannotDeleteSelf         = "You can't delete your own account.";
+    public const string CannotDeleteAdmin        = "Admin accounts can't be deleted here.";
     public const string CannotChangeAdmin        = "Admin accounts can't be changed here.";
     public const string OnlySuspendedCanBeReactivated =
         "Only suspended users can be reactivated. Approve pending managers from Manager Applications.";
@@ -130,7 +132,14 @@ public sealed class AdminService : IAdminService
     public async Task DeleteUserAsync(
         Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default)
     {
-        var user   = await GetUserOrThrowAsync(targetId, ct);
+        var user = await GetUserOrThrowAsync(targetId, ct);
+
+        // Same rule as suspend, so the platform can never be left without an admin by mistake.
+        if (user.UserId == actorId)
+            throw new InvalidOperationException(CannotDeleteSelf);
+        if (user.Role == UserRole.Admin)
+            throw new InvalidOperationException(CannotDeleteAdmin);
+
         var before = Snapshot(user);
 
         await _users.DeleteAsync(user, ct);
