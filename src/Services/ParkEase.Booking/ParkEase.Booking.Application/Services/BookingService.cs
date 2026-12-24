@@ -7,6 +7,7 @@ using ParkEase.Booking.Application.Sagas;
 using ParkEase.Booking.Application.Validators;
 using ParkEase.Booking.Domain.Entities;
 using ParkEase.Booking.Domain.Enums;
+using ParkEase.Booking.Domain.Exceptions;
 using ParkEase.Booking.Domain.Interfaces;
 
 namespace ParkEase.Booking.Application.Services;
@@ -60,11 +61,13 @@ public sealed class BookingService : IBookingService
     public async Task<(BookingResponse Booking, bool WasReplay)> CreateAsync(
         Guid driverId, CreateBookingRequest req, CancellationToken ct = default)
     {
-        var cacheKey = HttpIdempotencyPrefix + req.IdempotencyKey.Trim();
+        // Scoped to the driver: a key only ever replays the caller's own booking.
+        var key      = req.IdempotencyKey.Trim();
+        var cacheKey = $"{HttpIdempotencyPrefix}{driverId}:{key}";
 
         // Fast path: this exact idempotency key was already used — return the
         // existing booking instead of creating a duplicate.
-        var existing = await _repo.GetByIdempotencyKeyAsync(req.IdempotencyKey.Trim(), ct);
+        var existing = await _repo.GetByIdempotencyKeyAsync(driverId, key, ct);
         if (existing is not null)
         {
             _logger.LogInformation(
@@ -75,8 +78,15 @@ public sealed class BookingService : IBookingService
 
         var cached = await _cache.GetStringAsync(cacheKey, ct);
         if (cached is not null)
+        {
+            // The first request may have finished between the lookup above and this one.
+            existing = await _repo.GetByIdempotencyKeyAsync(driverId, key, ct);
+            if (existing is not null)
+                return (ToResponse(existing), true);
+
             throw new InvalidOperationException(
                 "A booking request with this idempotency key is already being processed.");
+        }
 
         // Validate the vehicle exists, is active, and belongs to this driver.
         var vehicle = await _vehicleClient.ValidateAsync(req.VehicleId, ct)
@@ -133,7 +143,26 @@ public sealed class BookingService : IBookingService
             NullIfEmpty(spot.SpotType),
             NullIfEmpty(vehicle.PlateNumber));
 
-        await _repo.AddAsync(booking, ct);
+        try
+        {
+            await _repo.AddAsync(booking, ct);
+        }
+        catch (DuplicateIdempotencyKeyException)
+        {
+            // Another request with this key won the race; its booking is the answer. Only the winner starts the saga.
+            var winner = await _repo.GetByIdempotencyKeyAsync(driverId, key, ct);
+            if (winner is not null)
+                return (ToResponse(winner), true);
+
+            // The key belongs to another driver. Say nothing about that booking.
+            throw new InvalidOperationException("This idempotency key cannot be used. Send a new key for each booking.");
+        }
+        catch
+        {
+            // Nothing was stored, so a retry with the same key must not be blocked until the marker expires.
+            await TryReleaseKeyAsync(cacheKey);
+            throw;
+        }
 
         _logger.LogInformation(
             "Booking {BookingId} created (Pending) for driver {DriverId}, spot {SpotId}",
@@ -292,6 +321,18 @@ public sealed class BookingService : IBookingService
             ? response with { PaymentDueAt = DateTime.SpecifyKind(booking.CreatedAt, DateTimeKind.Utc)
                                                   .AddMinutes(_rules.PaymentTimeoutMinutes) }
             : response;
+    }
+
+    private async Task TryReleaseKeyAsync(string cacheKey)
+    {
+        try
+        {
+            await _cache.RemoveAsync(cacheKey, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not release the idempotency key after a failed booking.");
+        }
     }
 
     private static string? NullIfEmpty(string? value)
