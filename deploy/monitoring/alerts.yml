@@ -1,0 +1,78 @@
+# Prometheus alert rules for ParkEase. They are definitions only: they work once a collector receives the metrics
+# (OTEL_EXPORTER_OTLP_ENDPOINT) and Prometheus reads them, see docs/MONITORING.md.
+# OpenTelemetry names appear in Prometheus with "_" and a unit: parkease.payment.refunds_failed becomes
+# parkease_payment_refunds_failed_total. The rabbitmq_* metrics come from RabbitMQ's own rabbitmq_prometheus plugin.
+groups:
+  - name: money
+    rules:
+      - alert: RefundFailed
+        expr: increase(parkease_payment_refunds_failed_total[15m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: A refund failed. Look up the payment (status RefundFailed) and check it in the Razorpay Dashboard before refunding by hand.
+      - alert: PaymentOrdersFailing
+        expr: increase(parkease_payment_orders_failed_total[15m]) >= 3
+        labels: { severity: critical }
+        annotations:
+          summary: Drivers cannot pay. Razorpay orders are failing.
+      - alert: MessagesInErrorQueue
+        expr: sum by (queue) (rabbitmq_queue_messages{queue=~".*_error"}) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.queue }} holds messages that failed every retry. Nothing handles them by itself."
+
+  - name: service
+    rules:
+      - alert: ServiceNotReady
+        expr: probe_success{job="parkease-ready"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} does not answer /health/ready."
+      - alert: HighErrorRate
+        expr: |
+          sum by (job) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum by (job) (rate(http_server_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5% of the requests to {{ $labels.job }} end with an error."
+      - alert: SlowBookingCreation
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="parkease-booking", http_request_method="POST", http_route="api/bookings"}[10m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: One in twenty bookings takes longer than 2 seconds to create.
+      - alert: SlowPaymentVerification
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="parkease-payment", http_route="api/payments/verify"}[10m]))) > 3
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: One in twenty payment confirmations takes longer than 3 seconds.
+      - alert: QueueGrowing
+        expr: sum by (queue) (rabbitmq_queue_messages_ready{queue!~".*_error"}) > 100
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.queue }} is not keeping up."
+      - alert: EmailsFailing
+        expr: increase(parkease_notification_failed_total[30m]) >= 5
+        labels: { severity: warning }
+        annotations:
+          summary: Emails are not being delivered.
+
+  - name: security
+    rules:
+      - alert: ManyFailedLogins
+        expr: increase(parkease_auth_logins_failed_total[10m]) > 100
+        labels: { severity: warning }
+        annotations:
+          summary: Someone may be guessing passwords.
+      - alert: RefreshTokenReused
+        expr: increase(parkease_auth_refresh_tokens_reused_total[1h]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: An old session token was used again and the session was ended. Several per hour can mean stolen cookies.

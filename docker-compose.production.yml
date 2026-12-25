@@ -1,0 +1,206 @@
+# Example of ParkEase on one server. It has not been run yet (docs/deferred-live-testing.md).
+#
+#   docker compose -f docker-compose.production.yml --env-file /etc/parkease/production.env run --rm migrate-auth   (and the others)
+#   docker compose -f docker-compose.production.yml --env-file /etc/parkease/production.env up -d
+#
+# - Every value marked with ":?" must be set; see deploy/production.env.example. Keep the filled file out of Git.
+# - PostgreSQL is not here: use a managed server with point-in-time recovery, or one of your own with backups.
+# - Only the Gateway is reachable, and only from this server. nginx in front of it ends HTTPS (deploy/nginx).
+name: parkease
+
+x-service: &service
+  restart: unless-stopped
+  networks: [parkease]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-common: &common
+  Jwt__Secret: ${JWT_SECRET:?}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+x-internal: &internal
+  <<: *common
+  InternalApi__ServiceKey: ${INTERNAL_SERVICE_KEY:?}
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Username: ${RABBITMQ_USER:?}
+  RabbitMq__Password: ${RABBITMQ_PASSWORD:?}
+  ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:?},abortConnect=false
+
+services:
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    user: redis
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    tmpfs: [/tmp, /data]
+    cap_drop: []
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: unless-stopped
+    networks: [parkease]
+    hostname: parkease-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    ports: ["127.0.0.1:15672:15672"]   # management, over an SSH tunnel
+
+  gateway:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-gateway:${VERSION:?}
+    ports: ["127.0.0.1:5000:8080"]
+    environment:
+      <<: *common
+      Cors__AllowedOrigins__0: ${WEBSITE_ORIGIN:?}
+      ForwardedHeaders__KnownNetworks__0: ${PROXY_NETWORK:?}
+      ReverseProxy__Clusters__auth-cluster__Destinations__d1__Address: http://auth:8080
+      ReverseProxy__Clusters__parkinglot-cluster__Destinations__d1__Address: http://parkinglot:8080
+      ReverseProxy__Clusters__spot-cluster__Destinations__d1__Address: http://spot:8080
+      ReverseProxy__Clusters__vehicle-cluster__Destinations__d1__Address: http://vehicle:8080
+      ReverseProxy__Clusters__booking-cluster__Destinations__d1__Address: http://booking:8080
+      ReverseProxy__Clusters__payment-cluster__Destinations__d1__Address: http://payment:8080
+      ReverseProxy__Clusters__notification-cluster__Destinations__d1__Address: http://notification:8080
+
+  auth: &auth
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-auth:${VERSION:?}
+    environment: &auth-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${AUTH_DB:?}
+      OAuth__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      OAuth__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      AdminSeed__Email: ${ADMIN_EMAIL:-}
+      AdminSeed__Password: ${ADMIN_PASSWORD:-}
+
+  parkinglot: &parkinglot
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-parkinglot:${VERSION:?}
+    environment: &parkinglot-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${PARKINGLOT_DB:?}
+      AuthService__GrpcBaseUrl: http://auth:8081
+      BookingService__GrpcBaseUrl: http://booking:8081
+
+  spot: &spot
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-spot:${VERSION:?}
+    environment: &spot-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${SPOT_DB:?}
+      ParkingLotService__GrpcBaseUrl: http://parkinglot:8081
+
+  vehicle: &vehicle
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-vehicle:${VERSION:?}
+    environment: &vehicle-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${VEHICLE_DB:?}
+      BookingService__GrpcBaseUrl: http://booking:8081
+
+  booking: &booking
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-booking:${VERSION:?}
+    environment: &booking-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${BOOKING_DB:?}
+      SpotService__GrpcBaseUrl: http://spot:8081
+      ParkingLotService__GrpcBaseUrl: http://parkinglot:8081
+      VehicleService__GrpcBaseUrl: http://vehicle:8081
+
+  payment: &payment
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-payment:${VERSION:?}
+    environment: &payment-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${PAYMENT_DB:?}
+      BookingService__GrpcBaseUrl: http://booking:8081
+      Razorpay__KeyId: ${RAZORPAY_KEY_ID:?}
+      Razorpay__KeySecret: ${RAZORPAY_KEY_SECRET:?}
+      Razorpay__WebhookSecret: ${RAZORPAY_WEBHOOK_SECRET:?}
+
+  notification: &notification
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/parkease-notification:${VERSION:?}
+    environment: &notification-env
+      <<: *internal
+      ConnectionStrings__DefaultConnection: ${NOTIFICATION_DB:?}
+      AuthService__GrpcBaseUrl: http://auth:8081
+      Frontend__BaseUrl: ${WEBSITE_ORIGIN:?}
+      Smtp__Username: ${SMTP_USERNAME:?}
+      Smtp__Password: ${SMTP_PASSWORD:?}
+      Smtp__FromEmail: ${SMTP_FROM_EMAIL:?}
+
+  # One-off jobs: "run --rm migrate-auth" and so on. They sign in as the database owner; the services do not.
+  migrate-auth:
+    <<: *auth
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *auth-env
+      ConnectionStrings__DefaultConnection: ${AUTH_DB_OWNER:-}
+
+  migrate-parkinglot:
+    <<: *parkinglot
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *parkinglot-env
+      ConnectionStrings__DefaultConnection: ${PARKINGLOT_DB_OWNER:-}
+
+  migrate-spot:
+    <<: *spot
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *spot-env
+      ConnectionStrings__DefaultConnection: ${SPOT_DB_OWNER:-}
+
+  migrate-vehicle:
+    <<: *vehicle
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *vehicle-env
+      ConnectionStrings__DefaultConnection: ${VEHICLE_DB_OWNER:-}
+
+  migrate-booking:
+    <<: *booking
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *booking-env
+      ConnectionStrings__DefaultConnection: ${BOOKING_DB_OWNER:-}
+
+  migrate-payment:
+    <<: *payment
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *payment-env
+      ConnectionStrings__DefaultConnection: ${PAYMENT_DB_OWNER:-}
+
+  migrate-notification:
+    <<: *notification
+    profiles: [migrate]
+    restart: "no"
+    command: ["--migrate"]
+    environment:
+      <<: *notification-env
+      ConnectionStrings__DefaultConnection: ${NOTIFICATION_DB_OWNER:-}
+
+networks:
+  parkease:
+
+volumes:
+  rabbitmq-data:

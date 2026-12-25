@@ -17,6 +17,7 @@ public sealed class ResetPasswordRequestValidator : AbstractValidator<ResetPassw
             .NotEmpty().WithMessage("New password is required.")
             .MinimumLength(8).WithMessage("New password must be at least 8 characters.")
             .Matches(@"^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).+$")
-            .WithMessage("Password must contain uppercase, lowercase, and a digit.");
+            .WithMessage("Password must contain uppercase, lowercase, and a digit.")
+            .FitsBCrypt();
     }
 }

@@ -1,21 +1,32 @@
-version: '3.8'
-
+# Redis and RabbitMQ for local development. The ports are open on this computer only.
+# For a server, see docker-compose.production.yml and docs/DEPLOYMENT.md.
 services:
 
   redis:
     image: redis:7-alpine
     container_name: parkease-redis
+    # Without REDIS_PASSWORD there is no password, as before.
+    user: redis
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   rabbitmq:
     image: rabbitmq:3-management
     container_name: parkease-rabbitmq
+    hostname: parkease-rabbitmq   # RabbitMQ stores its data under the host name
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
     volumes:
-      - ./rabbitmq.conf:/etc/rabbitmq/conf.d/10-loopback-users.conf
+      # Lets "guest" sign in from outside the container. Development only.
+      - ./rabbitmq.conf:/etc/rabbitmq/conf.d/10-loopback-users.conf:ro
+      - rabbitmq-data:/var/lib/rabbitmq
     ports:
-      - "5672:5672"    # AMQP — MassTransit connects here
-      - "15672:15672"  # Management UI — http://localhost:15672
+      - "127.0.0.1:5672:5672"    # AMQP, MassTransit connects here
+      - "127.0.0.1:15672:15672"  # Management UI, http://localhost:15672
+
+volumes:
+  rabbitmq-data:

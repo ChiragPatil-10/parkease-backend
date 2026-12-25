@@ -1,0 +1,14 @@
+**/bin
+**/obj
+**/logs
+**/.vs
+.git
+.github
+.vscode
+Test
+docs
+**/.env*
+**/*.pfx
+**/*.pem
+**/*.key
+**/appsettings.Development.json

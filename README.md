@@ -37,7 +37,7 @@ A service refuses to start if `Jwt:Secret` is missing, and rejects internal call
 | Gateway | `Jwt:Secret` |
 | Auth | `Jwt:Secret`, `InternalApi:ServiceKey`, `ConnectionStrings:DefaultConnection`, `RabbitMq:Password`, `OAuth:Google:ClientId`, `OAuth:Google:ClientSecret`, `AdminSeed:Email`, `AdminSeed:Password` |
 | Booking, Spot, Vehicle | `Jwt:Secret`, `InternalApi:ServiceKey`, `ConnectionStrings:DefaultConnection`, `RabbitMq:Password` |
-| ParkingLot | `Jwt:Secret`, `InternalApi:ServiceKey`, `ConnectionStrings:DefaultConnection` |
+| ParkingLot | `Jwt:Secret`, `InternalApi:ServiceKey`, `ConnectionStrings:DefaultConnection`, `RabbitMq:Password` |
 | Payment | `Jwt:Secret`, `ConnectionStrings:DefaultConnection`, `RabbitMq:Password`, `Razorpay:KeyId`, `Razorpay:KeySecret`, `Razorpay:WebhookSecret` |
 | Notification | `Jwt:Secret`, `InternalApi:ServiceKey`, `ConnectionStrings:DefaultConnection`, `RabbitMq:Password`, `Smtp:Username`, `Smtp:Password`, `Smtp:FromEmail` (the verified sender address) |
 
@@ -71,7 +71,14 @@ An existing admin account is never changed by these settings.
 `docker-compose.yml` starts Redis and RabbitMQ for local use. RabbitMQ uses `guest`/`guest` unless you set
 `RABBITMQ_USER` / `RABBITMQ_PASSWORD` in your shell or an untracked `.env` file; if you change them, pass the
 same password to the script with `-RabbitMqPassword`. `rabbitmq.conf` allows `guest` from non-loopback
-addresses and is for local development only.
+addresses and is for local development only. Both ports are open on this computer only. Set `REDIS_PASSWORD` if you
+want a Redis password; then add `,password=<value>` to `ConnectionStrings:Redis` of each service.
+
+### Running it for real
+
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (images, migrations, HTTPS, going back), [docs/BACKUPS.md](docs/BACKUPS.md) and
+[docs/MONITORING.md](docs/MONITORING.md). In Development a service applies its migrations at every start. Everywhere else
+it refuses to start until `--migrate` was run once.
 
 ## Payments: prepay at booking
 
