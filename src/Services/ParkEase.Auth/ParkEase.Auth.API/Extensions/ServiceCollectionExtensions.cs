@@ -15,6 +15,7 @@ using ParkEase.Auth.Infrastructure.Data.Repositories;
 using ParkEase.Auth.Infrastructure.Events;
 using ParkEase.Auth.Infrastructure.Options;
 using ParkEase.Auth.Infrastructure.Services;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Auth.API.Extensions;
 
@@ -31,7 +32,7 @@ public static class ServiceCollectionExtensions
         // 2. Database
         services.AddDbContext<AuthDbContext>(opts =>
             opts.UseNpgsql(
-                config.GetConnectionString("DefaultConnection"),
+                ServiceDatabase.ConnectionString(config),
                 npgsql => npgsql.MigrationsAssembly(typeof(AuthDbContext).Assembly.FullName)));
 
         // 3. Repositories
@@ -67,13 +68,11 @@ public static class ServiceCollectionExtensions
         //     available for RabbitMqEventPublisher — see build spec §3.
         services.AddMassTransit(x =>
         {
+            x.ReportBrokerAsDegraded();
+
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
-                {
-                    h.Username(config["RabbitMq:Username"] ?? "guest");
-                    h.Password(config["RabbitMq:Password"] ?? "guest");
-                });
+                cfg.UseServiceHost(config);
 
                 cfg.ConfigureEndpoints(ctx);
             });

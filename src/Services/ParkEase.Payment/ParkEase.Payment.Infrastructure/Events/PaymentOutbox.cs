@@ -20,6 +20,9 @@ public static class PaymentOutbox
         {
             o.UsePostgres();
             o.QueryDelay = TimeSpan.FromSeconds(1); // the driver is waiting for the confirmation
+            // A second delivery of a message is recognised for a day. This inbox is the only such check Payment has;
+            // it is stored in the same transaction as the payment, which a marker in Redis could never be.
+            o.DuplicateDetectionWindow = TimeSpan.FromHours(24);
             o.UseBusOutbox();
         });
 

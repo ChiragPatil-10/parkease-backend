@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ParkEase.Vehicle.Application.DTOs;
 using ParkEase.Vehicle.Application.Interfaces;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Vehicle.API.Controllers;
 
@@ -105,9 +106,7 @@ public sealed class VehicleController : ControllerBase
 
     private static void ValidateInternalKey(string? providedKey, IConfiguration config)
     {
-        var expected = config["InternalApi:ServiceKey"];
-
-        if (string.IsNullOrWhiteSpace(expected) || providedKey != expected)
+        if (!InternalKey.Matches(config[InternalKey.ConfigKey], providedKey))
             throw new UnauthorizedAccessException("Invalid internal service key.");
     }
 }

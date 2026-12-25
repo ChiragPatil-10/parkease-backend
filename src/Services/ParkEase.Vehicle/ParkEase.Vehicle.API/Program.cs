@@ -1,12 +1,11 @@
 using ParkEase.Vehicle.API.Json;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using ParkEase.Vehicle.API.Extensions;
 using ParkEase.Vehicle.API.Middleware;
 using ParkEase.Vehicle.Application.DTOs;
 using ParkEase.Vehicle.Infrastructure.Data;
+using ParkEase.ServiceDefaults;
 using Serilog;
-using Serilog.Events;
 
 // Must be the very first line
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -19,17 +18,7 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 // ── Bootstrap Serilog ──────────────────────────────────────────────────────────
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate:
-        "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/parkease-vehicle-.log",
-        rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 7)
-    .CreateBootstrapLogger();
+ServiceLogging.UseBootstrapLogger();
 
 try
 {
@@ -37,35 +26,11 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // ── Kestrel: allow HTTP/1.1 (existing REST controllers) AND HTTP/2 (new
-    //    gRPC service) on the same port — same approach as the other
-    //    services converted so far in this migration. ────────────────────────
-    // ── Kestrel: dedicated HTTP/2-only endpoint for gRPC on port 6258, separate
-    //    from the existing REST port (5258). See ParkEase.Spot.API's Program.cs
-    //    comment for why Http1AndHttp2-on-one-port doesn't actually work
-    //    without TLS (confirmed via a real local run). ──────────────────────
-    builder.WebHost.ConfigureKestrel(options =>
-    {
-        options.ListenLocalhost(5258, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1); // REST, explicit alongside gRPC below to avoid relying on launchSettings/config merge behavior
-        options.ListenLocalhost(6258, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2); // gRPC-only, cleartext (h2c)
-    });
+    // REST and internal gRPC on separate ports; see ServiceEndpoints (Endpoints:Host, RestPort, GrpcPort).
+    builder.UseServiceEndpoints(restPort: 5258, grpcPort: 6258);
 
-    // ── Serilog ────────────────────────────────────────────────────────────────
-    builder.Host.UseSerilog((ctx, services, config) =>
-        config
-            .ReadFrom.Configuration(ctx.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-            .WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-            .WriteTo.File("logs/parkease-vehicle-.log",
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7));
+    builder.AddServiceLogging("vehicle");
+    builder.AddServiceTelemetry("vehicle");
 
     // ── Services ───────────────────────────────────────────────────────────────
 
@@ -73,9 +38,9 @@ try
     builder.Services.AddEndpointsApiExplorer();
 
     // ── gRPC (internal, Booking → Vehicle) ──────────────────────────────────
-    builder.Services.AddSingleton<ParkEase.Vehicle.API.Grpc.InternalKeyAuthInterceptor>();
+    builder.Services.AddSingleton<InternalKeyAuthInterceptor>();
     builder.Services.AddGrpc(options =>
-        options.Interceptors.Add<ParkEase.Vehicle.API.Grpc.InternalKeyAuthInterceptor>());
+        options.Interceptors.Add<InternalKeyAuthInterceptor>());
 
     // Swagger with JWT support
     builder.Services.AddSwaggerGen(opts =>
@@ -125,41 +90,31 @@ try
     builder.Services.AddVehicleServices(builder.Configuration);
 
     // Health checks
-    builder.Services.AddHealthChecks()
-        .AddNpgSql(builder.Configuration.GetConnectionString("DefaultConnection")!);
+    builder.Services.AddServiceHealthChecks(builder.Configuration);
+
 
     // ── Build ──────────────────────────────────────────────────────────────────
     var app = builder.Build();
 
-    // ── Auto-migrate ───────────────────────────────────────────────────────────
-    using (var scope = app.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<VehicleDbContext>();
-        try
-        {
-            await db.Database.MigrateAsync();
-            Log.Information("Database migration applied successfully");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Database migration failed");
-        }
-    }
+    // Applies or checks the migrations; any failure stops the service. False after "--migrate".
+    if (!await app.PrepareDatabaseAsync<VehicleDbContext>(args))
+        return;
 
     // ── Middleware pipeline (ORDER MATTERS) ────────────────────────────────────
 
     // 1. Serilog request logging
-    app.UseSerilogRequestLogging(opts =>
-        opts.MessageTemplate =
-            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms");
+    app.UseServiceRequestLogging();
 
     // 2. Global exception handler — must come early
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-    // 3. Swagger
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase Vehicle v1"));
+    // 3. Swagger, Development only
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(c =>
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase Vehicle v1"));
+    }
 
     // 4. Routing
     app.UseRouting();
@@ -169,7 +124,7 @@ try
     app.UseAuthorization();
 
     // 6. Health check endpoint
-    app.MapHealthChecks("/health");
+    app.MapServiceHealthChecks();
 
     // 7. Controllers
     app.MapControllers();
@@ -182,6 +137,7 @@ try
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "ParkEase.Vehicle terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

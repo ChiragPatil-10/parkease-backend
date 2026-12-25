@@ -20,6 +20,7 @@ using ParkEase.ParkingLot.Infrastructure.Data;
 using ParkEase.ParkingLot.Infrastructure.Data.Repositories;
 using ParkEase.ParkingLot.Infrastructure.Events;
 using ParkEase.ParkingLot.Infrastructure.Geocoding;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.ParkingLot.API.Extensions;
 
@@ -32,7 +33,7 @@ public static class ServiceCollectionExtensions
         // ── 1. PostgreSQL / EF Core ───────────────────────────────────────
         services.AddDbContext<ParkingLotDbContext>(opts =>
             opts.UseNpgsql(
-                config.GetConnectionString("DefaultConnection"),
+                ServiceDatabase.ConnectionString(config),
                 npgsql => npgsql.MigrationsAssembly(
                     typeof(ParkingLotDbContext).Assembly.FullName)));
 
@@ -94,14 +95,12 @@ public static class ServiceCollectionExtensions
         // Booking / Notification services bind their own queues to these exchanges.
         services.AddMassTransit(x =>
         {
+            x.ReportBrokerAsDegraded();
+
             // No consumers registered — ParkingLot is publisher-only
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
-                {
-                    h.Username(config["RabbitMq:Username"] ?? "guest");
-                    h.Password(config["RabbitMq:Password"] ?? "guest");
-                });
+                cfg.UseServiceHost(config);
 
                 // Each event type gets its own fanout exchange automatically.
                 // Exchange names are the fully-qualified type name, e.g.

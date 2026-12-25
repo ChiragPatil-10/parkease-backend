@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using ParkEase.Spot.Application.DTOs;
 using ParkEase.Spot.Application.Interfaces;
 using ParkEase.Spot.Domain.Enums;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Spot.API.Controllers;
 
@@ -228,9 +229,7 @@ public sealed class SpotController : ControllerBase
 
     private void ValidateInternalKey(string? providedKey)
     {
-        var expected = _config["InternalApi:ServiceKey"];
-
-        if (string.IsNullOrWhiteSpace(expected) || providedKey != expected)
+        if (!InternalKey.Matches(_config[InternalKey.ConfigKey], providedKey))
             throw new UnauthorizedAccessException("Invalid internal service key.");
     }
 

@@ -8,7 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" Version="8.0.1" />
     <PackageReference Include="AutoMapper" Version="16.3.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.34" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.4" />
@@ -17,8 +16,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.14.0" />
-    <PackageReference Include="Serilog.AspNetCore" Version="8.0.1" />
-    <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <PackageReference Include="Grpc.AspNetCore" Version="2.63.0" />
   </ItemGroup>
@@ -32,6 +29,10 @@
     <!-- Compiled as the SERVER side. Booking.Infrastructure compiles its own
          independent client copy of this same file — see vehicle.proto. -->
     <Protobuf Include="..\..\..\..\protos\vehicle.proto" GrpcServices="Server" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\ParkEase.ServiceDefaults\ParkEase.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>

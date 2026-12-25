@@ -45,7 +45,7 @@ public sealed class BookingCompletedEventConsumer : IConsumer<BookingCompletedEv
         if (payment.Status != Domain.Enums.PaymentStatus.Held)
         {
             // Already captured/voided/refunded/failed — likely a redelivery that
-            // slipped past IdempotencyFilter<T> with a different MessageId.
+            // slipped past the inbox with a different MessageId.
             _logger.LogInformation(
                 "[PAYMENT] Payment {PaymentId} for booking {BookingId} is already '{Status}' — skipping capture.",
                 payment.PaymentId, msg.BookingId, payment.Status);

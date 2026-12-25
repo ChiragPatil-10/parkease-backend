@@ -16,7 +16,6 @@ using ParkEase.Booking.Infrastructure.Background;
 using ParkEase.Booking.Infrastructure.Data;
 using ParkEase.Booking.Infrastructure.Data.Repositories;
 using ParkEase.Booking.Infrastructure.Events;
-using ParkEase.Booking.Infrastructure.Filters;
 using ParkEase.Booking.Infrastructure.GrpcClients;
 using ParkEase.Booking.Infrastructure.Sagas;
 using ParkEase.Spot.Grpc;
@@ -24,6 +23,7 @@ using ParkEase.ParkingLot.Grpc;
 using ParkEase.Vehicle.Grpc;
 using Grpc.Net.ClientFactory; // AddGrpcClient / AddInterceptor extension methods
 using BookingService = ParkEase.Booking.Application.Services.BookingService;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Booking.API.Extensions;
 
@@ -36,7 +36,7 @@ public static class ServiceCollectionExtensions
         // ── 1. PostgreSQL / EF Core ────────────────────────────────────────────
         services.AddDbContext<BookingDbContext>(opts =>
             opts.UseNpgsql(
-                config.GetConnectionString("DefaultConnection"),
+                ServiceDatabase.ConnectionString(config),
                 npgsql => npgsql.MigrationsAssembly(
                     typeof(BookingDbContext).Assembly.FullName)));
 
@@ -46,6 +46,7 @@ public static class ServiceCollectionExtensions
         services.AddStackExchangeRedisCache(opts =>
         {
             opts.Configuration = config.GetConnectionString("Redis") ?? "localhost:6379";
+            opts.InstanceName  = "parkease:booking:"; // all services share one Redis
         });
 
         // ── 3. AutoMapper ───────────────────────────────────────────────────────
@@ -108,6 +109,8 @@ public static class ServiceCollectionExtensions
         // ── 7. MassTransit + RabbitMQ + saga + EF repository ─────────────────────
         services.AddMassTransit(x =>
         {
+            x.ReportBrokerAsDegraded();
+
             x.AddSagaStateMachine<BookingFulfillmentStateMachine, BookingState, BookingSagaDefinition>()
                 .EntityFrameworkRepository(r =>
                 {
@@ -118,11 +121,7 @@ public static class ServiceCollectionExtensions
 
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
-                {
-                    h.Username(config["RabbitMq:Username"] ?? "guest");
-                    h.Password(config["RabbitMq:Password"] ?? "guest");
-                });
+                cfg.UseServiceHost(config);
 
                 // Redis-backed idempotency filter applied globally to every consumer's
                 // receive pipeline — protects the saga against RabbitMQ's at-least-once

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ParkEase.ParkingLot.Application.DTOs;
 using ParkEase.ParkingLot.Application.Interfaces;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.ParkingLot.API.Controllers;
 
@@ -263,9 +264,7 @@ public sealed class ParkingLotController : ControllerBase
 
     private void ValidateInternalKey(string? providedKey)
     {
-        var expected = _config["InternalApi:ServiceKey"];
-
-        if (string.IsNullOrWhiteSpace(expected) || providedKey != expected)
+        if (!InternalKey.Matches(_config[InternalKey.ConfigKey], providedKey))
             throw new UnauthorizedAccessException("Invalid internal service key.");
     }
 }

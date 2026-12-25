@@ -1,12 +1,11 @@
 using ParkEase.Spot.API.Json;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using ParkEase.Spot.API.Extensions;
 using ParkEase.Spot.API.Middleware;
 using ParkEase.Spot.Application.DTOs;
 using ParkEase.Spot.Infrastructure.Data;
+using ParkEase.ServiceDefaults;
 using Serilog;
-using Serilog.Events;
 
 // Must be the very first line
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -19,17 +18,7 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 // ── Bootstrap Serilog ──────────────────────────────────────────────────────────
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate:
-        "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/parkease-spot-.log",
-        rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 7)
-    .CreateBootstrapLogger();
+ServiceLogging.UseBootstrapLogger();
 
 try
 {
@@ -37,38 +26,11 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // ── Kestrel: allow HTTP/1.1 (existing REST controllers) AND HTTP/2 (new
-    //    gRPC service) on the same configured port, rather than splitting
-    //    onto separate ports. Simpler for local/dev; revisit if Kestrel's
-    //    protocol negotiation ever becomes a real bottleneck in practice. ──
-    // ── Kestrel: dedicated HTTP/2-only endpoint for gRPC on port 6235, separate
-    //    from the existing REST port (5235, left at its default HTTP/1.1
-    //    behavior via launchSettings/appsettings). Confirmed via a real local
-    //    run that Http1AndHttp2 on ONE port silently downgrades everything to
-    //    HTTP/1.1 without TLS — Kestrel can't multiplex without ALPN, which
-    //    requires TLS. A dedicated HTTP/2-only port needs no negotiation. ──────
-    builder.WebHost.ConfigureKestrel(options =>
-    {
-        options.ListenLocalhost(5235, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1); // REST, explicit alongside gRPC below to avoid relying on launchSettings/config merge behavior
-        options.ListenLocalhost(6235, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2); // gRPC-only, cleartext (h2c)
-    });
+    // REST and internal gRPC on separate ports; see ServiceEndpoints (Endpoints:Host, RestPort, GrpcPort).
+    builder.UseServiceEndpoints(restPort: 5235, grpcPort: 6235);
 
-    // ── Serilog ────────────────────────────────────────────────────────────────
-    builder.Host.UseSerilog((ctx, services, config) =>
-        config
-            .ReadFrom.Configuration(ctx.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-            .WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-            .WriteTo.File("logs/parkease-spot-.log",
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7));
+    builder.AddServiceLogging("spot");
+    builder.AddServiceTelemetry("spot");
 
     // ── Services ───────────────────────────────────────────────────────────────
 
@@ -85,9 +47,9 @@ try
     builder.Services.AddEndpointsApiExplorer();
 
     // ── gRPC (internal, Booking → Spot) ───────────────────────────────────────
-    builder.Services.AddSingleton<ParkEase.Spot.API.Grpc.InternalKeyAuthInterceptor>();
+    builder.Services.AddSingleton<InternalKeyAuthInterceptor>();
     builder.Services.AddGrpc(options =>
-        options.Interceptors.Add<ParkEase.Spot.API.Grpc.InternalKeyAuthInterceptor>());
+        options.Interceptors.Add<InternalKeyAuthInterceptor>());
 
     // Swagger with JWT support
     builder.Services.AddSwaggerGen(opts =>
@@ -137,42 +99,31 @@ try
     builder.Services.AddSpotServices(builder.Configuration);
 
     // Health checks
-    builder.Services.AddHealthChecks()
-        .AddNpgSql(builder.Configuration.GetConnectionString("DefaultConnection")!)
-        .AddRedis(builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379");
+    builder.Services.AddServiceHealthChecks(builder.Configuration, usesRedis: true);
+
 
     // ── Build ──────────────────────────────────────────────────────────────────
     var app = builder.Build();
 
-    // ── Auto-migrate ───────────────────────────────────────────────────────────
-    using (var scope = app.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<SpotDbContext>();
-        try
-        {
-            await db.Database.MigrateAsync();
-            Log.Information("Database migration applied successfully");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Database migration failed");
-        }
-    }
+    // Applies or checks the migrations; any failure stops the service. False after "--migrate".
+    if (!await app.PrepareDatabaseAsync<SpotDbContext>(args))
+        return;
 
     // ── Middleware pipeline (ORDER MATTERS) ────────────────────────────────────
 
     // 1. Serilog request logging
-    app.UseSerilogRequestLogging(opts =>
-        opts.MessageTemplate =
-            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms");
+    app.UseServiceRequestLogging();
 
     // 2. Global exception handler — must come early
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-    // 3. Swagger
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase Spot v1"));
+    // 3. Swagger, Development only
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(c =>
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase Spot v1"));
+    }
 
     // 4. Routing
     app.UseRouting();
@@ -182,7 +133,7 @@ try
     app.UseAuthorization();
 
     // 6. Health check endpoint
-    app.MapHealthChecks("/health");
+    app.MapServiceHealthChecks();
 
     // 7. Controllers
     app.MapControllers();
@@ -195,6 +146,7 @@ try
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "ParkEase.Spot terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

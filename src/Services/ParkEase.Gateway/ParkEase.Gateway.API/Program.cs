@@ -1,18 +1,9 @@
 using ParkEase.Gateway.API.Extensions;
+using ParkEase.ServiceDefaults;
 using Serilog;
-using Serilog.Events;
 
 // ── Bootstrap Serilog ──────────────────────────────────────────────────────
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate:
-        "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/parkease-gateway-.log",
-        rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 7)
-    .CreateBootstrapLogger();
+ServiceLogging.UseBootstrapLogger();
 
 try
 {
@@ -20,19 +11,8 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // ── Serilog ───────────────────────────────────────────────────────────
-    builder.Host.UseSerilog((ctx, services, config) =>
-        config
-            .ReadFrom.Configuration(ctx.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-            .WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-            .WriteTo.File("logs/parkease-gateway-.log",
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7));
+    builder.AddServiceLogging("gateway");
+    builder.AddServiceTelemetry("gateway");
 
     // ── Services ──────────────────────────────────────────────────────────
     builder.Services.AddGatewayServices(builder.Configuration);
@@ -46,9 +26,7 @@ try
     var app = builder.Build();
 
     // ── Middleware pipeline (ORDER MATTERS) ──────────────────────────────
-    app.UseSerilogRequestLogging(opts =>
-        opts.MessageTemplate =
-            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms");
+    app.UseServiceRequestLogging();
 
     app.UseRouting();
 
@@ -64,15 +42,16 @@ try
 
     app.UseRateLimiter();
 
-    app.MapHealthChecks("/health");
+    app.MapServiceHealthChecks();
 
     app.MapReverseProxy();
 
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "ParkEase.Gateway terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

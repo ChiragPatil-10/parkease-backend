@@ -38,7 +38,7 @@ public sealed class BookingCreatedEventConsumer : IConsumer<BookingCreatedEvent>
     {
         var msg = context.Message;
 
-        // Defensive idempotency at the domain level, on top of IdempotencyFilter<T>'s
+        // Defensive idempotency at the domain level, on top of the inbox's
         // message-id-level guard — protects against a redelivery that slips through
         // with a different MessageId but the same BookingId.
         var existing = await _repo.GetByBookingIdAsync(msg.BookingId, context.CancellationToken);

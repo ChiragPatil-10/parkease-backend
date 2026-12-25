@@ -1,12 +1,11 @@
 using ParkEase.Booking.API.Json;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using ParkEase.Booking.API.Extensions;
 using ParkEase.Booking.API.Middleware;
 using ParkEase.Booking.Application.DTOs;
 using ParkEase.Booking.Infrastructure.Data;
+using ParkEase.ServiceDefaults;
 using Serilog;
-using Serilog.Events;
 
 // Must be the very first line
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -20,17 +19,7 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 // ── Bootstrap Serilog ──────────────────────────────────────────────────────────
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate:
-        "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/parkease-booking-.log",
-        rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 7)
-    .CreateBootstrapLogger();
+ServiceLogging.UseBootstrapLogger();
 
 try
 {
@@ -38,38 +27,11 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // ── Kestrel: allow HTTP/1.1 (existing REST controllers) AND HTTP/2 (new
-    //    gRPC service for Vehicle's active-bookings-check calls) on the same
-    //    port — same approach as every other service converted so far. Note
-    //    Booking was previously gRPC-client-only (pairs 1/2/4); this is what
-    //    makes it a gRPC server too. ──────────────────────────────────────────
-    // ── Kestrel: dedicated HTTP/2-only endpoint for gRPC on port 6199, separate
-    //    from the existing REST port (5199 — confirmed from a real local run's
-    //    log, which also showed the exact bug this fixes: "HTTP/2 is not
-    //    enabled for 127.0.0.1:5199 ... TLS is not enabled" — Kestrel can't
-    //    multiplex HTTP/1.1 and HTTP/2 on one port without TLS ALPN. ──────────
-    builder.WebHost.ConfigureKestrel(options =>
-    {
-        options.ListenLocalhost(5199, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1); // REST, explicit alongside gRPC below to avoid relying on launchSettings/config merge behavior
-        options.ListenLocalhost(6199, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2); // gRPC-only, cleartext (h2c)
-    });
+    // REST and internal gRPC on separate ports; see ServiceEndpoints (Endpoints:Host, RestPort, GrpcPort).
+    builder.UseServiceEndpoints(restPort: 5199, grpcPort: 6199);
 
-    // ── Serilog ────────────────────────────────────────────────────────────────
-    builder.Host.UseSerilog((ctx, services, config) =>
-        config
-            .ReadFrom.Configuration(ctx.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-            .WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-            .WriteTo.File("logs/parkease-booking-.log",
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7));
+    builder.AddServiceLogging("booking");
+    builder.AddServiceTelemetry("booking");
 
     // ── Services ───────────────────────────────────────────────────────────────
 
@@ -77,9 +39,9 @@ try
     builder.Services.AddEndpointsApiExplorer();
 
     // ── gRPC server (internal, Vehicle → Booking) ───────────────────────────
-    builder.Services.AddSingleton<ParkEase.Booking.API.Grpc.InternalKeyAuthInterceptor>();
+    builder.Services.AddSingleton<InternalKeyAuthInterceptor>();
     builder.Services.AddGrpc(options =>
-        options.Interceptors.Add<ParkEase.Booking.API.Grpc.InternalKeyAuthInterceptor>());
+        options.Interceptors.Add<InternalKeyAuthInterceptor>());
 
     // Swagger with JWT support
     builder.Services.AddSwaggerGen(opts =>
@@ -129,45 +91,31 @@ try
     builder.Services.AddBookingServices(builder.Configuration);
 
     // Health checks
-    builder.Services.AddHealthChecks()
-        .AddNpgSql(builder.Configuration.GetConnectionString("DefaultConnection")!)
-        .AddRedis(builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379");
+    builder.Services.AddServiceHealthChecks(builder.Configuration, usesRedis: true);
+
 
     // ── Build ──────────────────────────────────────────────────────────────────
     var app = builder.Build();
 
-    // ── Auto-migrate ───────────────────────────────────────────────────────────
-    // NOTE: migration failures are re-thrown (not just logged) so the service
-    // fails fast at startup instead of running against a stale/missing schema.
-    using (var scope = app.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
-        try
-        {
-            await db.Database.MigrateAsync();
-            Log.Information("Database migration applied successfully");
-        }
-        catch (Exception ex)
-        {
-            Log.Fatal(ex, "Database migration failed — aborting startup");
-            throw;
-        }
-    }
+    // Applies or checks the migrations; any failure stops the service. False after "--migrate".
+    if (!await app.PrepareDatabaseAsync<BookingDbContext>(args))
+        return;
 
     // ── Middleware pipeline (ORDER MATTERS) ────────────────────────────────────
 
     // 1. Serilog request logging
-    app.UseSerilogRequestLogging(opts =>
-        opts.MessageTemplate =
-            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms");
+    app.UseServiceRequestLogging();
 
     // 2. Global exception handler — must come early
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-    // 3. Swagger
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase Booking v1"));
+    // 3. Swagger, Development only
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(c =>
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase Booking v1"));
+    }
 
     // 4. Routing
     app.UseRouting();
@@ -177,7 +125,7 @@ try
     app.UseAuthorization();
 
     // 6. Health check endpoint
-    app.MapHealthChecks("/health");
+    app.MapServiceHealthChecks();
 
     // 7. Controllers
     app.MapControllers();
