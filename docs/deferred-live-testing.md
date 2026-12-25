@@ -1,6 +1,6 @@
 # Deferred live testing
 
-55 tests for the backend and the frontend. LT-41 and later cover the decisions PD-01 to PD-16. **None has been run.** Start only when you decide to.
+75 tests for the backend and the frontend. LT-41 to LT-55 cover the decisions PD-01 to PD-16. LT-56 and later cover the technical audit. **None has been run.** Start only when you decide to.
 
 | Test | Bug | Module | Result |
 |---|---|---|---|
@@ -59,6 +59,26 @@
 | LT-53 | FE-018 (PD-14) | Edit lot (manager) | Not run |
 | LT-54 | FE-019 (PD-15) | Booking review, Razorpay | Not run |
 | LT-55 | FE-020 (PD-16) | Find lots (driver) | Not run |
+| LT-56 | Audit 19 | Sign-in session | Not run |
+| LT-57 | Audit 19 | Sign-in session, two tabs | Not run |
+| LT-58 | Audit 19 | Changed, reset or suspended account | Not run |
+| LT-59 | Audit 18 | Login protection | Not run |
+| LT-60 | Audit 18 | Limits behind a proxy | Not run |
+| LT-61 | Audit 5 | My bookings | Not run |
+| LT-62 | Audit 5 | Bulk spots | Not run |
+| LT-63 | Audit 6 | Admin lists | Not run |
+| LT-64 | Audit 7 and 19 | nginx, compression and content policy | Not run |
+| LT-65 | Audit 8 and 10 | Loading placeholders | Not run |
+| LT-66 | Audit 11 and 12 | Phone layout and empty states | Not run |
+| LT-67 | Audit 13 | Scroll position and motion | Not run |
+| LT-68 | Audit 16 | Lots that are not approved | Not run |
+| LT-69 | Audit 20 and 31 | Containers | Not run |
+| LT-70 | Audit 21 | Outbox | Not run |
+| LT-71 | Audit 21 and 24 | Email and payment retries | Not run |
+| LT-72 | Audit 23 and 29 | Health and timeouts | Not run |
+| LT-73 | Audit 25 | Cancel and refund | Not run |
+| LT-74 | Audit 26 | Backup and restore | Not run |
+| LT-75 | Audit 27, 28 and 32 | Logs, traces and alerts | Not run |
 
 ## LT-01: BE-001
 
@@ -703,4 +723,224 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Allow location on a phone and on a computer.
 - **Expected result:** A list of real nearby lots, one column on a phone and two on a computer, no map.
+- **Actual result:** Not run
+
+## LT-56: Audit 19
+
+- **Module:** Sign-in session
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 82e69fc. Frontend: `feature/frontend-technical-audit-remediation` b63fbb1.
+- **Changes made:** The refresh token is a cookie; the access token lives in memory.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Sign in. Look at the storage and cookies in the browser tools. Reload the page. Wait 16 minutes and open My bookings.
+- **Expected result:** No token in `localStorage`. The cookie is HttpOnly. The reload and the wait do not sign you out.
+- **Actual result:** Not run
+
+## LT-57: Audit 19
+
+- **Module:** Sign-in session, two tabs
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 82e69fc. Frontend: `feature/frontend-technical-audit-remediation` b63fbb1.
+- **Changes made:** Sign-out reaches the other tab. Two tabs may refresh at the same moment.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open two tabs. Reload both at once. Then sign out in one.
+- **Expected result:** Both stay signed in after the reload. After the sign-out the second tab goes to the login page.
+- **Actual result:** Not run
+
+## LT-58: Audit 19
+
+- **Module:** Changed, reset or suspended account
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 82e69fc. Frontend: `feature/frontend-technical-audit-remediation` b63fbb1.
+- **Changes made:** Sessions end on the server.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Sign in on two browsers. Change the password in one. In another run, suspend the user as admin.
+- **Expected result:** The other browser asks for a new sign-in within 15 minutes.
+- **Actual result:** Not run
+
+## LT-59: Audit 18
+
+- **Module:** Login protection
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 82e69fc. Frontend: None.
+- **Changes made:** Ten wrong passwords for one email block that email for a while.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Enter a wrong password ten times, slowly enough for the limit per IP. Then enter the right one.
+- **Expected result:** A message to wait, also for the right password. It works again after the time shown.
+- **Actual result:** Not run
+
+## LT-60: Audit 18
+
+- **Module:** Limits behind a proxy
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 82e69fc. Frontend: None.
+- **Changes made:** Only a listed proxy may tell the address of the visitor.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Run behind nginx. Use up the login limit from one phone. Sign in from another network.
+- **Expected result:** Only the first phone is limited.
+- **Actual result:** Not run
+
+## LT-61: Audit 5
+
+- **Module:** My bookings
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` c76d952. Frontend: `feature/frontend-technical-audit-remediation` 7f5523e.
+- **Changes made:** Ten bookings per page from the server.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Use a driver with more than 20 bookings. Press Show more until the end. Check in, cancel and open details on a later page.
+- **Expected result:** No booking is missing or doubled. All actions work on later pages.
+- **Actual result:** Not run
+
+## LT-62: Audit 5
+
+- **Module:** Bulk spots
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` c76d952. Frontend: None.
+- **Changes made:** At most 200 spots per request.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Create 200 spots, then try 201.
+- **Expected result:** 200 work. 201 shows the reason.
+- **Actual result:** Not run
+
+## LT-63: Audit 6
+
+- **Module:** Admin lists
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` ab56397. Frontend: None.
+- **Changes made:** All manager names come with one call.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open the lists of lots as admin, then stop Auth and reload.
+- **Expected result:** Names are shown. Without Auth the list still opens, without names.
+- **Actual result:** Not run
+
+## LT-64: Audit 7 and 19
+
+- **Module:** nginx, compression and content policy
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 26dfe45. Frontend: None.
+- **Changes made:** One address, gzip and a strict content policy that allows Razorpay.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Run the production build behind the nginx example. Make a payment in Razorpay test mode. Watch the browser console.
+- **Expected result:** The payment window opens. No blocked content in the console. Scripts arrive compressed.
+- **Actual result:** Not run
+
+## LT-65: Audit 8 and 10
+
+- **Module:** Loading placeholders
+- **Branch and commit:** Backend: None. Frontend: `feature/frontend-technical-audit-remediation` 88cbbe5, a80f311.
+- **Changes made:** Seven pages show boxes instead of text.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Slow the network down in the browser tools. Open each page. Run Lighthouse.
+- **Expected result:** No jump when the content arrives. Note the CLS value; below 0.1 is good.
+- **Actual result:** Not run
+
+## LT-66: Audit 11 and 12
+
+- **Module:** Phone layout and empty states
+- **Branch and commit:** Backend: None. Frontend: `feature/frontend-technical-audit-remediation` 88cbbe5.
+- **Changes made:** Less padding, wrapping rows, larger buttons, a next step in two empty states.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open lot details, My Vehicles, My Lots and Spots at 360 px. Search for a city without lots. Open Spots as a manager without lots.
+- **Expected result:** No sideways scrolling. The buttons lead to the next step.
+- **Actual result:** Not run
+
+## LT-67: Audit 13
+
+- **Module:** Scroll position and motion
+- **Branch and commit:** Backend: None. Frontend: `feature/frontend-technical-audit-remediation` a80f311.
+- **Changes made:** Back returns to the old place; the device setting for less motion is respected.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Scroll down My bookings, open one, go back. Turn on less motion in the system settings.
+- **Expected result:** The list is where it was, or at the top when it had to load again. Placeholders do not pulse.
+- **Actual result:** Not run
+
+## LT-68: Audit 16
+
+- **Module:** Lots that are not approved
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` ab56397. Frontend: None.
+- **Changes made:** Visitors get 404; feedback is only for the manager and admins.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Open the address of a pending lot as a driver, its manager and an admin.
+- **Expected result:** The driver sees "Lot not found". The other two see the lot.
+- **Actual result:** Not run
+
+## LT-69: Audit 20 and 31
+
+- **Module:** Containers
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 26dfe45. Frontend: None.
+- **Changes made:** One Dockerfile, a production compose file and a migration step.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Follow `docs/DEPLOYMENT.md` on a test server. Then go back to the version before.
+- **Expected result:** All services become ready. The rollback works without data loss.
+- **Actual result:** Not run
+
+## LT-70: Audit 21
+
+- **Module:** Outbox
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 4199b8e, 82e69fc. Frontend: None.
+- **Changes made:** Events wait in the database while RabbitMQ is down.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Stop RabbitMQ. Register a driver and start a booking. Start RabbitMQ again.
+- **Expected result:** The email and the payment order arrive after the restart, once each.
+- **Actual result:** Not run
+
+## LT-71: Audit 21 and 24
+
+- **Module:** Email and payment retries
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 316deda. Frontend: None.
+- **Changes made:** A short outage of the mail server or Razorpay is retried.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Use a wrong mail server address for a minute, then the right one. Do the same with the Razorpay address in test mode.
+- **Expected result:** One email arrives. The booking gets its payment order.
+- **Actual result:** Not run
+
+## LT-72: Audit 23 and 29
+
+- **Module:** Health and timeouts
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 389b964. Frontend: None.
+- **Changes made:** Separate live and ready checks; calls between services end after a time limit.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Stop Redis and look at `/health/live` and `/health/ready`. Stop Spot and try to book.
+- **Expected result:** Live stays healthy. Booking answers within seconds with a clear message.
+- **Actual result:** Not run
+
+## LT-73: Audit 25
+
+- **Module:** Cancel and refund
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 389b964. Frontend: None.
+- **Changes made:** Payment and Notification no longer skip each other's messages.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Pay in Razorpay test mode, then cancel. Repeat five times.
+- **Expected result:** Every cancellation gives one refund and one email.
+- **Actual result:** Not run
+
+## LT-74: Audit 26
+
+- **Module:** Backup and restore
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 26dfe45. Frontend: None.
+- **Changes made:** Scripts for a daily backup and a restore test.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Run both scripts on the test server.
+- **Expected result:** The restore test succeeds, and the tables hold the expected rows.
+- **Actual result:** Not run
+
+## LT-75: Audit 27, 28 and 32
+
+- **Module:** Logs, traces and alerts
+- **Branch and commit:** Backend: `feature/backend-technical-audit-remediation` 389b964, 26dfe45. Frontend: None.
+- **Changes made:** JSON logs with a trace id, traces and metrics.
+- **Verification so far:** Automated tests and builds only. Not live tested.
+- **Needs live testing:** The behaviour in the running application.
+- **Steps:** Connect a collector. Make one booking. Stop Payment for ten minutes.
+- **Expected result:** One trace shows the booking across the services. An alert arrives. No email address or token in the logs.
 - **Actual result:** Not run
