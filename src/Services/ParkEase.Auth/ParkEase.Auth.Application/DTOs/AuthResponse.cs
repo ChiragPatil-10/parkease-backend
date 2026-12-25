@@ -1,12 +1,14 @@
+using System.Text.Json.Serialization;
+
 namespace ParkEase.Auth.Application.DTOs;
  
 /// <summary>
-/// Returned by both /register and /login.
-/// Phase 1: only access token (no refresh token yet).
+/// Returned by login, register, Google sign-in and refresh. The refresh token is not part of the JSON: it goes to the
+/// browser as an HttpOnly cookie (RefreshCookie), where no script can read it.
 /// </summary>
 public sealed record AuthResponse(
     string   AccessToken,
-    string?  RefreshToken, // Phase 3: added (null in Phase 1 responses for backward compat)
+    [property: JsonIgnore] string? RefreshToken,
     DateTime ExpiresAt,
     UserDto  User
 );

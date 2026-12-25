@@ -104,6 +104,8 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
         }
         catch (Exception ex)
         {
+            PaymentMetrics.RefundsFailed.Add(1);
+
             // Never crash the caller or retry forever: record it so someone can refund by hand.
             _logger.LogError(ex,
                 "[PAYMENT] REFUND FAILED for payment {PaymentId} (booking {BookingId}, {RazorpayPaymentId}) — needs a manual refund.",

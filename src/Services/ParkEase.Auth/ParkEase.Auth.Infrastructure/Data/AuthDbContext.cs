@@ -1,3 +1,4 @@
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using ParkEase.Auth.Domain.Entities;
 
@@ -13,6 +14,8 @@ public sealed class AuthDbContext : DbContext
     // Phase 3
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<LoginFailures> LoginFailures => Set<LoginFailures>();
+
     // Password reset
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
@@ -25,5 +28,8 @@ public sealed class AuthDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AuthDbContext).Assembly);
+
+        // Events waiting to be sent, stored in the same transaction as the change they report (see AuthOutbox).
+        modelBuilder.AddTransactionalOutboxEntities();
     }
 }

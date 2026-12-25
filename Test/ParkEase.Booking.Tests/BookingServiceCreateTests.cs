@@ -99,6 +99,24 @@ public class BookingServiceCreateTests
         _saga.Verify(s => s.SendAsync(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// The outbox only stores a command that was published before the save, and drops it when the save fails
+    /// (BookingOutboxTests.ARefusedBooking_LeavesNoCommandBehind). After the save it would never be sent.
+    /// </summary>
+    [Test]
+    public async Task TheSagaCommand_IsPublishedBeforeTheBookingIsSaved()
+    {
+        var steps = new List<string>();
+        _saga.Setup(s => s.SendAsync(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()))
+             .Callback(() => steps.Add("publish")).Returns(Task.CompletedTask);
+        _repo.Setup(r => r.AddAsync(It.IsAny<BookingEntity>(), It.IsAny<CancellationToken>()))
+             .Callback(() => steps.Add("save")).Returns(Task.CompletedTask);
+
+        await _service.CreateAsync(DriverId, Request(), CancellationToken.None);
+
+        Assert.That(steps, Is.EqualTo(new[] { "publish", "save" }));
+    }
+
     private BookingEntity? Captured;
 
     private void CaptureAdded() =>
@@ -260,7 +278,7 @@ public class BookingServiceCreateTests
              .ThrowsAsync(new DuplicateIdempotencyKeyException(new Exception("23505")));
 
     [Test]
-    public async Task LosingTheRace_ReturnsTheWinnersBooking_AndStartsNoSecondSaga()
+    public async Task LosingTheRace_ReturnsTheWinnersBooking()
     {
         var winner = BookingEntity.Create(
             DriverId, LotId, SpotId, VehicleId, VehicleType.FourWheeler, Now.AddMinutes(15), 25m, "key-1");
@@ -276,7 +294,6 @@ public class BookingServiceCreateTests
             Assert.That(wasReplay, Is.True);
             Assert.That(booking.BookingId, Is.EqualTo(winner.BookingId));
         });
-        _saga.VerifyNoOtherCalls();
     }
 
     [Test]
@@ -288,7 +305,6 @@ public class BookingServiceCreateTests
             () => _service.CreateAsync(DriverId, Request(), CancellationToken.None))!;
 
         Assert.That(ex.Message, Is.EqualTo("This idempotency key cannot be used. Send a new key for each booking."));
-        _saga.VerifyNoOtherCalls();
     }
 
     [Test]
@@ -317,7 +333,6 @@ public class BookingServiceCreateTests
             () => _service.CreateAsync(DriverId, Request(), CancellationToken.None))!;
 
         Assert.That(ex.Message, Is.EqualTo("This vehicle already has an active booking. Finish or cancel that booking first."));
-        _saga.VerifyNoOtherCalls();
         _cache.Verify(c => c.RemoveAsync($"idempotency:http:{DriverId}:key-1", It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -334,7 +349,6 @@ public class BookingServiceCreateTests
         var (booking, wasReplay) = await _service.CreateAsync(DriverId, Request(), CancellationToken.None);
 
         Assert.That((booking.BookingId, wasReplay), Is.EqualTo((winner.BookingId, true)));
-        _saga.VerifyNoOtherCalls();
     }
 
     // ── Vehicle type of the spot vs the vehicle ─────────────────────────────────

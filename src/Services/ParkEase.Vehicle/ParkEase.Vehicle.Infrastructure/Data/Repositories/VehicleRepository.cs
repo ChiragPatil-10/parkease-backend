@@ -16,6 +16,7 @@ public sealed class VehicleRepository : IVehicleRepository
 
     public async Task<IEnumerable<VehicleEntity>> GetByDriverIdAsync(Guid driverId, CancellationToken ct = default)
         => await _db.Vehicles
+                    .AsNoTracking()
                     .Where(v => v.DriverId == driverId)
                     .OrderBy(v => v.CreatedAt)
                     .ToListAsync(ct);

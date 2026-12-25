@@ -20,6 +20,10 @@ public sealed class UserRepository : IUserRepository
         => _db.Users
               .FirstOrDefaultAsync(u => u.UserId == userId, ct);
 
+    public async Task<IReadOnlyList<User>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> userIds, CancellationToken ct = default)
+        => await _db.Users.AsNoTracking().Where(u => userIds.Contains(u.UserId)).ToListAsync(ct);
+
     public Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
         => _db.Users
               .AnyAsync(u => u.Email == email.Trim().ToLowerInvariant(), ct);
@@ -54,7 +58,7 @@ public sealed class UserRepository : IUserRepository
     public async Task<(IEnumerable<User> Items, int TotalCount)> GetAllAsync(
         UserRole? roleFilter, int page, int pageSize, CancellationToken ct = default)
     {
-        var query = _db.Users.AsQueryable();
+        var query = _db.Users.AsNoTracking();
 
         if (roleFilter.HasValue)
             query = query.Where(u => u.Role == roleFilter.Value);

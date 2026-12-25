@@ -12,6 +12,7 @@ namespace ParkEase.Booking.Application.Interfaces;
 /// </summary>
 public interface ISagaTrigger
 {
+    /// <summary>Call it BEFORE IBookingRepository.AddAsync, which stores the booking and this command together.</summary>
     Task SendAsync(CreateBookingCommand command, CancellationToken ct = default);
     Task SendAsync(CheckOutBookingCommand command, CancellationToken ct = default);
     Task SendAsync(CancelBookingCommand command, CancellationToken ct = default);

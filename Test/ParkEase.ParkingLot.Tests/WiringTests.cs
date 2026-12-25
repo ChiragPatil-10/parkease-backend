@@ -7,6 +7,7 @@ using ParkEase.ParkingLot.API.Extensions;
 using ParkEase.ParkingLot.API.GrpcClients;
 using ParkEase.ParkingLot.Application.Interfaces;
 using ParkEase.ParkingLot.Application.Mappings;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.ParkingLot.Tests;
 
@@ -19,6 +20,7 @@ public class WiringTests
         {
             ["Jwt:Secret"] = "placeholder-not-a-real-secret-placeholder-1234567890",
             ["InternalApi:ServiceKey"] = "placeholder-key",
+            ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=never_opened",
             ["AuthService:GrpcBaseUrl"] = authGrpcUrl,
         }).Build();
 

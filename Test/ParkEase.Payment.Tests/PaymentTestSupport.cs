@@ -59,12 +59,16 @@ internal sealed class FakeGateway : IPaymentGatewayClient
     public Exception?      RefundFailure  { get; set; }
     public Exception?      OrderFailure   { get; set; }
 
+    /// <summary>OrderFailure applies to this many calls only.</summary>
+    public int  OrderFailures { get; set; } = int.MaxValue;
+    public int  OrderCalls    { get; private set; }
+
     public int FetchCalls  { get; private set; }
     public int RefundCalls { get; private set; }
     public List<(string PaymentId, long Paise)> Refunds { get; } = new();
 
     public Task<string> CreateOrderAsync(Guid bookingId, decimal amount, CancellationToken ct = default) =>
-        OrderFailure is null ? Task.FromResult(OrderId) : Task.FromException<string>(OrderFailure);
+        ++OrderCalls > OrderFailures || OrderFailure is null ? Task.FromResult(OrderId) : Task.FromException<string>(OrderFailure);
 
     public Task<GatewayPayment> GetPaymentAsync(string razorpayPaymentId, CancellationToken ct = default)
     {

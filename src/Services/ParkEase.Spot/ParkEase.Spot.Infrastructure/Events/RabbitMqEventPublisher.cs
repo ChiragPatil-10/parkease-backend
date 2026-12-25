@@ -30,10 +30,9 @@ public sealed class RabbitMqEventPublisher : IEventPublisher
             await _publishEndpoint.Publish(domainEvent, ct);
 
             _logger.LogInformation(
-                "[RABBITMQ] Published {EventType} at {OccurredAt}: {@Payload}",
+                "[RABBITMQ] Published {EventType} at {OccurredAt}",
                 typeof(T).Name,
-                domainEvent.OccurredAt,
-                domainEvent);
+                domainEvent.OccurredAt);
         }
         catch (Exception ex)
         {

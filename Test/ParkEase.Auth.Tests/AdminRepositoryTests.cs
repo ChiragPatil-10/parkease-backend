@@ -58,7 +58,7 @@ public class AdminRepositoryTests
         users.Setup(r => r.GetByIdAsync(user.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
         users.Setup(r => r.UpdateAsync(user, It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException());
         var sut  = new AdminService(users.Object, Mock.Of<IAuditLogRepository>(),
-            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>());
+            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>(), new NoTransaction());
 
         Assert.ThrowsAsync<TimeoutException>(() => sut.ApproveManagerAsync(Guid.NewGuid(), app.ApplicationId, null));
 
@@ -97,7 +97,7 @@ public class AdminRepositoryTests
         await AddApplicationAsync(reapplied, ApplicationStatus.Pending, t0.AddDays(1));
 
         var sut = new AdminService(new UserRepository(_db), Mock.Of<IAuditLogRepository>(),
-            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>());
+            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>(), new NoTransaction());
 
         Assert.That((await sut.GetUserByIdAsync(reapplied.UserId)).Status, Is.EqualTo("PendingApproval"));
         Assert.That((await sut.GetAllUsersAsync(null, 1, 10)).Items.Single().Status, Is.EqualTo("PendingApproval"));
@@ -163,7 +163,7 @@ public class AdminRepositoryTests
         await _db.SaveChangesAsync();
 
         var sut = new AdminService(new UserRepository(_db), Mock.Of<IAuditLogRepository>(),
-            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>());
+            new ManagerApplicationRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IEventPublisher>(), new NoTransaction());
 
         await sut.SuspendUserAsync(Guid.NewGuid(), driver.UserId, null);
 

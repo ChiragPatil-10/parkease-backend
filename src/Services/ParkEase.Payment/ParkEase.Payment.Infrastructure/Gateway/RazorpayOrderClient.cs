@@ -50,31 +50,7 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
         {
             Content = JsonContent.Create(requestBody)
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Basic",
-            Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_keyId}:{_keySecret}")));
-
-        HttpResponseMessage response;
-        try
-        {
-            response = await _http.SendAsync(request, ct);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            _logger.LogError(ex, "[RAZORPAY] Network failure creating order for booking {BookingId}", bookingId);
-            throw new InvalidOperationException($"Razorpay order creation failed (network): {ex.Message}", ex);
-        }
-
-        var raw = await response.Content.ReadAsStringAsync(ct);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            _logger.LogWarning(
-                "[RAZORPAY] Order creation failed for booking {BookingId}: {StatusCode} — {Body}",
-                bookingId, response.StatusCode, raw);
-            throw new InvalidOperationException(
-                $"Razorpay order creation failed ({(int)response.StatusCode}): {raw}");
-        }
+        var raw = await SendAsync(request, $"create the order for booking {bookingId}", ct);
 
         RazorpayOrderResponse? parsed;
         try
@@ -84,11 +60,11 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
         catch (JsonException ex)
         {
             _logger.LogError(ex, "[RAZORPAY] Malformed response for booking {BookingId}: {Body}", bookingId, raw);
-            throw new InvalidOperationException("Razorpay returned a malformed order response.", ex);
+            throw new PaymentGatewayException("Razorpay returned a malformed order response.", ex);
         }
 
         if (parsed is null || string.IsNullOrWhiteSpace(parsed.Id))
-            throw new InvalidOperationException("Razorpay order response did not contain an order id.");
+            throw new PaymentGatewayException("Razorpay order response did not contain an order id.");
 
         _logger.LogInformation(
             "[RAZORPAY] Order {OrderId} created for booking {BookingId} ({AmountPaise} paise)",
@@ -164,10 +140,10 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
         {
             response = await _http.SendAsync(request, ct);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested) // network, timeout, or the circuit breaker is open
         {
             _logger.LogError(ex, "[RAZORPAY] Network failure trying to {What}", what);
-            throw new PaymentGatewayException($"Razorpay is unreachable ({what}).", ex);
+            throw new PaymentGatewayException($"Razorpay is unreachable ({what}).", ex, isTemporary: true);
         }
 
         using (response)
@@ -177,7 +153,8 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
             {
                 _logger.LogWarning("[RAZORPAY] Could not {What}: {StatusCode} — {Body}",
                     what, response.StatusCode, raw);
-                throw new PaymentGatewayException($"Razorpay rejected the request ({what}): HTTP {(int)response.StatusCode}.");
+                throw new PaymentGatewayException($"Razorpay rejected the request ({what}): HTTP {(int)response.StatusCode}.",
+                    isTemporary: (int)response.StatusCode is 408 or 429 or >= 500);
             }
             return raw;
         }

@@ -1,5 +1,4 @@
 using AutoMapper;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using ParkEase.ParkingLot.Application.DTOs;
 using ParkEase.ParkingLot.Application.Exceptions;
@@ -13,22 +12,15 @@ public sealed class ParkingLotService : IParkingLotService
 {
     private readonly IParkingLotRepository _repo;
     private readonly INominatimService     _geocoder;
-    private readonly IDistributedCache     _cache;
     private readonly IEventPublisher       _events;
     private readonly IMapper               _mapper;
     private readonly IManagerNameResolver  _managerNames;
     private readonly ILotBookingsClient    _bookings;
     private readonly ILogger<ParkingLotService> _logger;
 
-    private static readonly DistributedCacheEntryOptions CacheOptions = new()
-    {
-        AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30)
-    };
-
     public ParkingLotService(
         IParkingLotRepository repo,
         INominatimService     geocoder,
-        IDistributedCache     cache,
         IEventPublisher       events,
         IMapper               mapper,
         IManagerNameResolver  managerNames,
@@ -37,7 +29,6 @@ public sealed class ParkingLotService : IParkingLotService
     {
         _repo     = repo;
         _geocoder = geocoder;
-        _cache    = cache;
         _events   = events;
         _mapper   = mapper;
         _managerNames = managerNames;
@@ -104,6 +95,23 @@ public sealed class ParkingLotService : IParkingLotService
         return _mapper.Map<LotResponse>(lot);
     }
 
+    public async Task<LotResponse> GetForVisitorAsync(
+        Guid lotId, Guid? visitorId, bool isAdmin, CancellationToken ct = default)
+    {
+        var lot = await GetOrThrowAsync(lotId, ct);
+        if (isAdmin || lot.ManagerId == visitorId)
+            return _mapper.Map<LotResponse>(lot);
+
+        if (!lot.IsApproved)
+            throw new KeyNotFoundException($"Parking lot '{lotId}' not found."); // as if it did not exist
+
+        return Public(lot);
+    }
+
+    /// <summary>What everyone may see: the admin's note to the manager is left out.</summary>
+    private LotResponse Public(Domain.Entities.ParkingLotEntity lot)
+        => _mapper.Map<LotResponse>(lot) with { ApprovalFeedback = null };
+
     public async Task<LotResponse> UpdateAsync(
         Guid lotId, Guid requesterId, UpdateLotRequest req, CancellationToken ct = default)
     {
@@ -134,8 +142,6 @@ public sealed class ParkingLotService : IParkingLotService
             req.TotalSpots, req.MinPricePerHour, req.MaxPricePerHour,
             req.OpenTime, req.CloseTime, req.Description), ct);
 
-        await InvalidateAvailabilityCacheAsync(lotId);
-
         return _mapper.Map<LotResponse>(lot);
     }
 
@@ -162,8 +168,6 @@ public sealed class ParkingLotService : IParkingLotService
             throw new InvalidOperationException(HasActiveBookingsMessage);
 
         await ModifyOrThrowAsync(lotId, l => l.Archive(), ct);
-        await InvalidateAvailabilityCacheAsync(lotId);
-
         _logger.LogInformation("Parking lot {LotId} deleted (archived) by {RequesterId}", lotId, requesterId);
     }
 
@@ -270,7 +274,7 @@ public sealed class ParkingLotService : IParkingLotService
             req.Page, req.PageSize, ct);
 
         return new PagedResponse<LotResponse>(
-            _mapper.Map<IEnumerable<LotResponse>>(items),
+            items.Select(Public).ToList(),
             total, req.Page, req.PageSize,
             (int)Math.Ceiling(total / (double)req.PageSize));
     }
@@ -311,8 +315,8 @@ public sealed class ParkingLotService : IParkingLotService
             .ToList();
 
         _logger.LogInformation(
-            "Nearby search at ({Lat},{Lng}) r={Radius}km → {Count} result(s)",
-            req.Latitude, req.Longitude, req.RadiusKm, results.Count);
+            "Nearby search r={Radius}km → {Count} result(s)", // never the position: it is where a person is
+            req.RadiusKm, results.Count);
 
         return results;
     }
@@ -332,8 +336,6 @@ public sealed class ParkingLotService : IParkingLotService
                 "DECREMENT",
                 DateTime.UtcNow), ct);
 
-        await InvalidateAvailabilityCacheAsync(lotId);
-
         return lot.AvailableSpots;
     }
 
@@ -349,8 +351,6 @@ public sealed class ParkingLotService : IParkingLotService
                 lot.TotalSpots,
                 "INCREMENT",
                 DateTime.UtcNow), ct);
-
-        await InvalidateAvailabilityCacheAsync(lotId);
 
         return lot.AvailableSpots;
     }
@@ -376,8 +376,6 @@ public sealed class ParkingLotService : IParkingLotService
                 lot.TotalSpots,
                 available < before ? "DECREMENT" : available > before ? "INCREMENT" : "TOTAL",
                 DateTime.UtcNow), ct);
-
-        await InvalidateAvailabilityCacheAsync(lotId);
 
         return lot.AvailableSpots;
     }
@@ -428,14 +426,5 @@ public sealed class ParkingLotService : IParkingLotService
               * Math.Sin(dLng / 2) * Math.Sin(dLng / 2);
 
         return R * 2.0 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1.0 - a));
-    }
-
-    private async Task InvalidateAvailabilityCacheAsync(Guid lotId)
-    {
-        try { await _cache.RemoveAsync($"lot:available:{lotId}"); }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Redis invalidation failed for lot {LotId}", lotId);
-        }
     }
 }

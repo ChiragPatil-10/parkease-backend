@@ -1,0 +1,72 @@
+name: CI
+
+# Every push. Pull requests show the same checks for their last commit.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # A real PostgreSQL for the migration, outbox and concurrency tests; without it they are skipped.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      PARKEASE_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=ci-only
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore ParkEase.sln
+      - run: dotnet build ParkEase.sln --no-restore -c Release
+      - run: dotnet test ParkEase.sln --no-build -c Release --logger "console;verbosity=minimal"
+
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore ParkEase.sln
+      # The command always succeeds, so its text decides.
+      - name: Fail on a package with a known vulnerability
+        run: |
+          set -o pipefail
+          dotnet list ParkEase.sln package --vulnerable --include-transitive | tee report.txt
+          if grep -q "has the following vulnerable packages" report.txt; then exit 1; fi
+
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck scripts/backup/*.sh
+      - run: docker compose config --quiet
+      - name: Production compose file and nginx example
+        run: |
+          sed 's/#.*//; s/^\([A-Z_]*\)= *$/\1=x/' deploy/production.env.example > /tmp/production.env
+          docker compose -f docker-compose.production.yml --env-file /tmp/production.env --profile migrate config --quiet
+          mkdir -p /tmp/cert
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=parkease.example \
+            -keyout /tmp/cert/privkey.pem -out /tmp/cert/fullchain.pem
+          docker run --rm -v "$PWD/deploy/nginx/parkease.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v /tmp/cert:/etc/letsencrypt/live/parkease.example:ro nginx:stable nginx -t

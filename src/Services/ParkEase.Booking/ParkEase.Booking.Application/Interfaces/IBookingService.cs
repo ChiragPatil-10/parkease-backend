@@ -14,7 +14,12 @@ public interface IBookingService
     Task<(BookingResponse Booking, bool WasReplay)> CreateAsync(Guid driverId, CreateBookingRequest req, CancellationToken ct = default);
 
     Task<BookingResponse> GetByIdAsync(Guid bookingId, Guid requesterId, CancellationToken ct = default);
-    Task<IEnumerable<BookingResponse>> GetByDriverAsync(Guid driverId, CancellationToken ct = default);
+    /// <summary>
+    /// A page of the driver's bookings, newest first. No total: a full page means there may be another one.
+    /// Throws ArgumentException for an unknown status.
+    /// </summary>
+    Task<IReadOnlyList<BookingResponse>> GetByDriverAsync(
+        Guid driverId, string? status, int page, int pageSize, CancellationToken ct = default);
     /// <summary>
     /// Manager view of a lot's bookings. Throws KeyNotFoundException (same message) when the lot is missing
     /// or not owned by <paramref name="managerId"/>, ArgumentException for an unknown or Pending status filter,

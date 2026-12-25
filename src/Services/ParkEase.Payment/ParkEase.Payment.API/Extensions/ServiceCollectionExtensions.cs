@@ -10,12 +10,12 @@ using ParkEase.Payment.Application.Options;
 using ParkEase.Payment.Application.Services;
 using ParkEase.Payment.Infrastructure.Consumers;
 using ParkEase.Payment.Infrastructure.Events;
-using ParkEase.Payment.Infrastructure.Filters;
 using ParkEase.Payment.Infrastructure.Gateway;
 using ParkEase.Payment.Infrastructure.GrpcClients;
 using ParkEase.Payment.Infrastructure.Persistence;
 using ParkEase.Payment.Infrastructure.Persistence.Repositories;
 using ParkEase.Payment.Infrastructure.Services;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Payment.API.Extensions;
 
@@ -28,16 +28,9 @@ public static class ServiceCollectionExtensions
         // ── 1. PostgreSQL / EF Core ────────────────────────────────────────────
         services.AddDbContext<PaymentDbContext>(opts =>
             opts.UseNpgsql(
-                config.GetConnectionString("DefaultConnection"),
+                ServiceDatabase.ConnectionString(config),
                 npgsql => npgsql.MigrationsAssembly(
                     typeof(PaymentDbContext).Assembly.FullName)));
-
-        // ── 2. Redis — backs the MassTransit-level IdempotencyFilter<T> for all
-        //      three consumers (same pattern as Booking's saga consumers).
-        services.AddStackExchangeRedisCache(opts =>
-        {
-            opts.Configuration = config.GetConnectionString("Redis") ?? "localhost:6379";
-        });
 
         // ── 3. Repository ───────────────────────────────────────────────────────
         services.AddScoped<IPaymentRepository, PaymentRepository>();
@@ -47,8 +40,8 @@ public static class ServiceCollectionExtensions
         {
             client.BaseAddress = new Uri(
                 config["Razorpay:BaseUrl"] ?? "https://api.razorpay.com/");
-            client.Timeout = TimeSpan.FromSeconds(15);
-        });
+            client.Timeout = TimeSpan.FromSeconds(20); // the resilience handler gives up first
+        }).AddExternalServiceResilience();
 
         // ── 5. Application services ──────────────────────────────────────────────
         services.AddSingleton(new RazorpayOptions
@@ -72,6 +65,8 @@ public static class ServiceCollectionExtensions
         // ── 6. MassTransit + RabbitMQ + consumers ─────────────────────────────────
         services.AddMassTransit(x =>
         {
+            x.ReportBrokerAsDegraded();
+
             x.AddConsumer<BookingCreatedEventConsumer>();
             x.AddConsumer<BookingCompletedEventConsumer>();
             x.AddConsumer<BookingCancelledEventConsumer>();
@@ -86,20 +81,11 @@ public static class ServiceCollectionExtensions
 
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
-                {
-                    h.Username(config["RabbitMq:Username"] ?? "guest");
-                    h.Password(config["RabbitMq:Password"] ?? "guest");
-                });
-
-                // Redis-backed idempotency filter applied globally to every consumer's
-                // receive pipeline — protects against RabbitMQ's at-least-once redelivery.
-                cfg.UseConsumeFilter(typeof(IdempotencyFilter<>), ctx);
+                cfg.UseServiceHost(config);
 
                 // A few quick retries (e.g. when a concurrent verify just changed the payment row);
                 // bounded on purpose — after this the message goes to the _error queue.
-                cfg.UseMessageRetry(r => r.Intervals(
-                    TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10)));
+                cfg.UseMessageRetry(r => r.Intervals(PaymentRetry.Intervals));
 
                 cfg.ConfigureEndpoints(ctx);
             });

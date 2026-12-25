@@ -1,4 +1,5 @@
 using MassTransit;
+using ParkEase.Booking.Infrastructure.Data;
 
 namespace ParkEase.Booking.Infrastructure.Sagas;
 
@@ -7,12 +8,12 @@ namespace ParkEase.Booking.Infrastructure.Sagas;
 ///  - ConcurrentMessageLimit = 1: one saga message at a time, so a booking's messages are handled in
 ///    arrival order (a cancel can no longer run while the create activity is still reserving the spot).
 ///  - Message retry: an optimistic concurrency conflict (xmin) or a "create still in flight" cancel is
-///    retried instead of faulting. The global IdempotencyFilter wraps this retry, so its key is only
-///    stored after a consume that finally succeeded.
-///  - In-memory outbox (inside the retry, so every attempt gets a fresh one): messages published in an
-///    activity are delivered only after the saga row is saved, and are dropped if the attempt fails.
+///    retried instead of faulting.
+///  - Outbox (inside the retry): the saga row, the booking, the published messages and "this message was
+///    handled" are one database transaction. A failed attempt leaves nothing behind, so the retry starts
+///    clean, and a second delivery of a handled message is skipped.
 /// </summary>
-public sealed class BookingSagaDefinition : SagaDefinition<BookingState>
+public class BookingSagaDefinition : SagaDefinition<BookingState>
 {
     public BookingSagaDefinition()
     {
@@ -31,6 +32,10 @@ public sealed class BookingSagaDefinition : SagaDefinition<BookingState>
             TimeSpan.FromSeconds(2),
             TimeSpan.FromSeconds(5)));
 
-        endpointConfigurator.UseInMemoryOutbox(context);
+        UseOutbox(endpointConfigurator, context);
     }
+
+    /// <summary>Overridden only by tests that run without a database.</summary>
+    protected virtual void UseOutbox(IReceiveEndpointConfigurator endpoint, IRegistrationContext context)
+        => endpoint.UseEntityFrameworkOutbox<BookingDbContext>(context);
 }

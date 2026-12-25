@@ -48,6 +48,8 @@ public sealed class ExceptionHandlingMiddleware
             DbUpdateConcurrencyException    _  => (HttpStatusCode.Conflict,           "Payment was modified concurrently — please retry."),
             PaymentGatewayException         _  => (HttpStatusCode.BadGateway,         "The payment gateway could not confirm the payment. Nothing was changed; please retry."),
             ServiceUnavailableException     e  => (HttpStatusCode.ServiceUnavailable, e.Message),
+            global::Grpc.Core.RpcException { StatusCode: global::Grpc.Core.StatusCode.Unavailable or global::Grpc.Core.StatusCode.DeadlineExceeded }
+                                               => (HttpStatusCode.ServiceUnavailable, "Part of ParkEase is not answering right now. Please try again in a moment."),
             InvalidOperationException       e  => (HttpStatusCode.Conflict,           e.Message),
             UnauthorizedAccessException     e  => (HttpStatusCode.Forbidden,          e.Message),
             ArgumentException               e  => (HttpStatusCode.BadRequest,         e.Message),

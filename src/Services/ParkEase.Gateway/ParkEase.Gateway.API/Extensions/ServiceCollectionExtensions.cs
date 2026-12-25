@@ -18,8 +18,11 @@ public static class ServiceCollectionExtensions
             .LoadFromConfig(config.GetSection("ReverseProxy"));
 
         // CORS — allowed origins come from configuration (Cors:AllowedOrigins).
-        // Bearer tokens only, so credentials are intentionally NOT allowed.
+        // Credentials are allowed for the refresh cookie (see ParkEase.Auth RefreshCookie), so the origins must be
+        // exact: a wildcard would let every website use a visitor's session.
         var allowedOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        if (allowedOrigins.Any(o => o.Contains('*')))
+            throw new InvalidOperationException("Cors:AllowedOrigins must list exact origins, without *.");
 
         services.AddCors(options =>
         {
@@ -28,6 +31,7 @@ public static class ServiceCollectionExtensions
                 // The browser may cache the preflight answer, so it stops sending an OPTIONS
                 // request before every call (Cors:PreflightMaxAgeMinutes, default 10).
                 .SetPreflightMaxAge(TimeSpan.FromMinutes(config.GetValue("Cors:PreflightMaxAgeMinutes", 10)))
+                .AllowCredentials()
                 .AllowAnyHeader()
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .WithExposedHeaders("X-Idempotent-Replay", "Retry-After"));
@@ -129,16 +133,29 @@ public static class ServiceCollectionExtensions
                         QueueLimit  = 0
                     }));
 
-            // "payment-ops" — Concurrency Limiter, applied to /api/payments/*.
-            // Caps simultaneous in-flight requests to protect the Razorpay
-            // integration rather than limiting requests per time window.
+            // "payment-ops": how many payment requests one user may have open at the same time. Per user, so that
+            // nobody can use up the places of everyone else. Razorpay itself is protected by the timeouts and the
+            // circuit breaker of ParkEase.Payment.
             options.AddPolicy("payment-ops", context =>
                 RateLimitPartition.GetConcurrencyLimiter(
-                    partitionKey: "payment-ops", // one shared bucket across all callers
+                    partitionKey: GetUserOrIp(context),
                     factory: _ => new ConcurrencyLimiterOptions
                     {
-                        PermitLimit = rl.GetValue("PaymentConcurrencyLimit", 10),
-                        QueueLimit  = rl.GetValue("PaymentQueueLimit", 5)
+                        PermitLimit = rl.GetValue("PaymentConcurrencyPerUser", 3),
+                        QueueLimit  = rl.GetValue("PaymentQueuePerUser", 5)
+                    }));
+
+            // "public-search": the lot search needs no account and costs a database query, so it gets a lower limit
+            // per address than the rest.
+            options.AddPolicy("public-search", context =>
+                RateLimitPartition.GetSlidingWindowLimiter(
+                    partitionKey: GetUserOrIp(context),
+                    factory: _ => new SlidingWindowRateLimiterOptions
+                    {
+                        Window            = TimeSpan.FromSeconds(rl.GetValue("SearchWindowSeconds", 60)),
+                        SegmentsPerWindow = 6,
+                        PermitLimit       = rl.GetValue("SearchPermitLimit", 60),
+                        QueueLimit        = 0
                     }));
 
             // Global default — Token Bucket, applied to every route that

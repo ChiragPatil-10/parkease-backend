@@ -45,6 +45,8 @@ public sealed class ExceptionHandlingMiddleware
         {
             DbUpdateConcurrencyException _ => (HttpStatusCode.Conflict,
                                               "The lot was modified concurrently. Please retry."),
+            global::Grpc.Core.RpcException { StatusCode: global::Grpc.Core.StatusCode.Unavailable or global::Grpc.Core.StatusCode.DeadlineExceeded }
+                                               => (HttpStatusCode.ServiceUnavailable, "Part of ParkEase is not answering right now. Please try again in a moment."),
             InvalidOperationException   e => (HttpStatusCode.Conflict,            e.Message),
             ServiceUnavailableException e => (HttpStatusCode.ServiceUnavailable,   e.Message),
             NotOwnerException           e => (HttpStatusCode.Forbidden,           e.Message),

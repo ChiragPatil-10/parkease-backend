@@ -11,11 +11,12 @@ using ParkEase.Notification.Infrastructure.Consumers;
 using ParkEase.Notification.Infrastructure.Data;
 using ParkEase.Notification.Infrastructure.Data.Repositories;
 using ParkEase.Notification.Infrastructure.Email;
-using ParkEase.Notification.Infrastructure.Filters;
 using ParkEase.Notification.Infrastructure.GrpcClients;
 using ParkEase.Auth.Grpc;
 using Grpc.Net.ClientFactory; // AddGrpcClient / AddInterceptor extension methods
 using ParkEase.Notification.Infrastructure.Templates;
+using ParkEase.Notification.Infrastructure.Filters;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Notification.API.Extensions;
 
@@ -28,7 +29,7 @@ public static class ServiceCollectionExtensions
         // ── 1. PostgreSQL / EF Core ────────────────────────────────────────────
         services.AddDbContext<NotificationDbContext>(opts =>
             opts.UseNpgsql(
-                config.GetConnectionString("DefaultConnection"),
+                ServiceDatabase.ConnectionString(config),
                 npgsql => npgsql.MigrationsAssembly(
                     typeof(NotificationDbContext).Assembly.FullName)));
 
@@ -37,6 +38,7 @@ public static class ServiceCollectionExtensions
         services.AddStackExchangeRedisCache(opts =>
         {
             opts.Configuration = config.GetConnectionString("Redis") ?? "localhost:6379";
+            opts.InstanceName  = "parkease:notification:"; // all services share one Redis
         });
 
         // ── 3. Repositories ─────────────────────────────────────────────────────
@@ -58,11 +60,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailTemplateService, EmailTemplateService>();
 
         // ── 6. Application service ───────────────────────────────────────────────
+        services.AddScoped<DeliveryAttempt>();
         services.AddScoped<INotificationService, NotificationService>();
 
         // ── 7. MassTransit + RabbitMQ + consumers ─────────────────────────────────
         services.AddMassTransit(x =>
         {
+            x.ReportBrokerAsDegraded();
+
             x.AddConsumer<BookingCreatedEventConsumer>();
             x.AddConsumer<BookingConfirmedEventConsumer>();
             x.AddConsumer<BookingCancelledEventConsumer>();
@@ -90,23 +95,14 @@ public static class ServiceCollectionExtensions
 
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
-                {
-                    h.Username(config["RabbitMq:Username"] ?? "guest");
-                    h.Password(config["RabbitMq:Password"] ?? "guest");
-                });
+                cfg.UseServiceHost(config);
 
                 // Redis-backed idempotency filter, applied globally.
                 cfg.UseConsumeFilter(typeof(IdempotencyFilter<>), ctx);
 
-                // Retry with backoff on transient failures (e.g. SMTP hiccups) —
-                // per spec §4. NotificationService already swallows send failures
-                // into a Failed log row, so this mainly protects against transient
-                // infra failures (DB/Redis/Auth-lookup blips) before that point.
-                cfg.UseMessageRetry(r => r.Intervals(
-                    TimeSpan.FromSeconds(5),
-                    TimeSpan.FromSeconds(15),
-                    TimeSpan.FromSeconds(30)));
+                // A mail server or Auth that is away for a few minutes: see NotificationService.
+                cfg.UseMessageRetry(r => r.Intervals(DeliveryAttemptFilter<object>.Intervals));
+                cfg.UseConsumeFilter(typeof(DeliveryAttemptFilter<>), ctx);
 
                 cfg.ConfigureEndpoints(ctx);
             });

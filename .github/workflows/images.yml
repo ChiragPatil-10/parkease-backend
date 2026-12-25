@@ -1,0 +1,52 @@
+name: Images
+
+# Builds the image of every service, so that a broken Dockerfile is found early.
+# A tag such as v1.4.0 also publishes them as <IMAGE_PREFIX>/parkease-<service>:1.4.0, but only after the repository
+# variable IMAGE_PREFIX is set (for example ghcr.io/<owner>). Nothing is ever deployed from here.
+on:
+  push:
+    branches: [main, dev, "feature/**"]
+    tags: ["v*"]
+    paths: [Dockerfile, .dockerignore, src/**, protos/**, .github/workflows/images.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        service: [Gateway, Auth, ParkingLot, Spot, Vehicle, Booking, Payment, Notification]
+    env:
+      SERVICE: ${{ matrix.service }}
+      PREFIX: ${{ vars.IMAGE_PREFIX }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg "SERVICE=$SERVICE" -t image .
+
+      - name: Starts without a writable folder and says what is missing
+        run: |
+          docker run --rm --read-only --tmpfs /tmp image > output.txt 2>&1 || true
+          cat output.txt
+          grep -q "Jwt:Secret " output.txt
+
+      - name: Publish a version
+        if: startsWith(github.ref, 'refs/tags/v') && vars.IMAGE_PREFIX != ''
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login "${PREFIX%%/*}" -u "$GITHUB_ACTOR" --password-stdin
+          name="$PREFIX/parkease-$(echo "$SERVICE" | tr '[:upper:]' '[:lower:]'):${GITHUB_REF_NAME#v}"
+          if docker manifest inspect "$name" > /dev/null 2>&1; then
+            echo "$name exists already. A version is never overwritten."; exit 1
+          fi
+          docker tag image "$name"
+          docker push "$name"

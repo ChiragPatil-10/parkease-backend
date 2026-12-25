@@ -38,7 +38,7 @@ public sealed class BookingCreatedEventConsumer : IConsumer<BookingCreatedEvent>
     {
         var msg = context.Message;
 
-        // Defensive idempotency at the domain level, on top of IdempotencyFilter<T>'s
+        // Defensive idempotency at the domain level, on top of the inbox's
         // message-id-level guard — protects against a redelivery that slips through
         // with a different MessageId but the same BookingId.
         var existing = await _repo.GetByBookingIdAsync(msg.BookingId, context.CancellationToken);
@@ -62,8 +62,15 @@ public sealed class BookingCreatedEventConsumer : IConsumer<BookingCreatedEvent>
                 "[PAYMENT] Order {OrderId} created for booking {BookingId} — payment {PaymentId} awaiting payment",
                 orderId, msg.BookingId, payment.PaymentId);
         }
-        catch (Exception ex)
+        // Razorpay may be back in a moment: let the message be delivered again (PaymentRetry) before the booking is given up.
+        catch (PaymentGatewayException ex) when (ex.IsTemporary && context.GetRetryAttempt() < PaymentRetry.Intervals.Length)
         {
+            _logger.LogWarning(ex, "[PAYMENT] No order for booking {BookingId} yet, trying again.", msg.BookingId);
+            throw;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PaymentMetrics.OrdersFailed.Add(1);
             var reason = ex.Message;
 
             // Persisted as Failed (rather than not persisted at all) so the GET

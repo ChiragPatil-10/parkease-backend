@@ -8,32 +8,31 @@ using ParkEase.Auth.Application.DTOs;
 using ParkEase.Auth.Domain.Entities;
 using ParkEase.Auth.Domain.Enums;
 using ParkEase.Auth.Infrastructure.Data;
+using ParkEase.Auth.Application.Interface;
+using ParkEase.ServiceDefaults;
+using Serilog;
+
+ServiceLogging.UseBootstrapLogger();
+
+try
+{
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── Kestrel: allow HTTP/1.1 (existing REST controllers) AND HTTP/2 (new
-//    gRPC service for Notification's user-contact-lookup calls) on the same
-//    port — same approach as every other service converted in this migration. ──
-// ── Kestrel: dedicated HTTP/2-only endpoint for gRPC on port 6141, separate
-//    from the existing REST port (5141). See ParkEase.Spot.API's Program.cs
-//    comment for why Http1AndHttp2-on-one-port doesn't actually work without
-//    TLS (confirmed via a real local run against Booking). ──────────────────
-builder.WebHost.ConfigureKestrel(options =>
-{
-    options.ListenLocalhost(5141, listenOptions =>
-        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1); // REST, explicit alongside gRPC below to avoid relying on launchSettings/config merge behavior
-    options.ListenLocalhost(6141, listenOptions =>
-        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2); // gRPC-only, cleartext (h2c)
-});
+// REST and internal gRPC on separate ports; see ServiceEndpoints (Endpoints:Host, RestPort, GrpcPort).
+builder.UseServiceEndpoints(restPort: 5141, grpcPort: 6141);
+
+builder.AddServiceLogging("auth");
+builder.AddServiceTelemetry("auth");
 
 // ── Services ──────────────────────────────────────────────────────────────
 
 builder.Services.AddControllers().AddUtcDateTimeConverter();
 
 // ── gRPC (internal, Notification → Auth) ────────────────────────────────────
-builder.Services.AddSingleton<ParkEase.Auth.API.Grpc.InternalKeyAuthInterceptor>();
+builder.Services.AddSingleton<InternalKeyAuthInterceptor>();
 builder.Services.AddGrpc(options =>
-    options.Interceptors.Add<ParkEase.Auth.API.Grpc.InternalKeyAuthInterceptor>());
+    options.Interceptors.Add<InternalKeyAuthInterceptor>());
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(opts =>
@@ -84,27 +83,21 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 builder.Services.AddAuthServices(builder.Configuration);
 
 // Health checks — YARP's active health check polls this per-cluster
-builder.Services.AddHealthChecks()
-    .AddNpgSql(builder.Configuration.GetConnectionString("DefaultConnection")!);
+builder.Services.AddServiceHealthChecks(builder.Configuration);
 
 // ── Build ─────────────────────────────────────────────────────────────────
 
 var app = builder.Build();
 
-// ── Auto-migrate + Seed default Admin ─────────────────────────────────────
+// ── Migrations + seed default Admin ───────────────────────────────────────
+
+// Applies or checks the migrations; any failure stops the service. False after "--migrate".
+if (!await app.PrepareDatabaseAsync<AuthDbContext>(args))
+    return;
 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-
-    try
-    {
-        await db.Database.MigrateAsync();
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine("Database migration failed: " + ex.Message);
-    }
 
     // ── Seed the first Admin user ─────────────────────────────────────────
     // Only seeds if no Admin user exists yet — safe to run on every startup. The
@@ -137,7 +130,7 @@ using (var scope = app.Services.CreateScope())
                 var admin = User.Create(
                     fullName:     "System Admin",
                     email:        seed.Email,
-                    passwordHash: BCrypt.Net.BCrypt.HashPassword(seed.Password),
+                    passwordHash: scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash(seed.Password),
                     role:         UserRole.Admin);
 
                 await db.Users.AddAsync(admin);
@@ -155,7 +148,9 @@ using (var scope = app.Services.CreateScope())
 
 // ── Middleware pipeline (ORDER MATTERS) ───────────────────────────────────
 
-// 1. Global exception handler — must be FIRST
+app.UseServiceRequestLogging();
+
+// 1. Global exception handler — must come early
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // 2. Swagger — dev only
@@ -174,7 +169,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // 5. Health check endpoint
-app.MapHealthChecks("/health");
+app.MapServiceHealthChecks();
 
 // 6. Controllers
 app.MapControllers();
@@ -183,6 +178,17 @@ app.MapControllers();
 app.MapGrpcService<ParkEase.Auth.API.Services.AuthGrpcService>();
 
 app.Run();
+
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "ParkEase.Auth terminated unexpectedly");
+    Environment.ExitCode = 1;
+}
+finally
+{
+    Log.CloseAndFlush();
+}
 
 // Accessible to integration tests
 public partial class Program { }

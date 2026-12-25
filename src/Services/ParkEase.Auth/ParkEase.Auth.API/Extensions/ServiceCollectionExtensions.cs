@@ -15,6 +15,7 @@ using ParkEase.Auth.Infrastructure.Data.Repositories;
 using ParkEase.Auth.Infrastructure.Events;
 using ParkEase.Auth.Infrastructure.Options;
 using ParkEase.Auth.Infrastructure.Services;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Auth.API.Extensions;
 
@@ -31,7 +32,7 @@ public static class ServiceCollectionExtensions
         // 2. Database
         services.AddDbContext<AuthDbContext>(opts =>
             opts.UseNpgsql(
-                config.GetConnectionString("DefaultConnection"),
+                ServiceDatabase.ConnectionString(config),
                 npgsql => npgsql.MigrationsAssembly(typeof(AuthDbContext).Assembly.FullName)));
 
         // 3. Repositories
@@ -45,6 +46,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPasswordHasher,     PasswordHasher>();
         services.AddScoped<ITokenService,       TokenService>();
         services.AddScoped<IGoogleOAuthService, GoogleOAuthService>();
+
+        services.AddScoped<IUnitOfWork,         UnitOfWork>();
+        services.AddScoped<ILoginThrottle,      LoginThrottle>();
+        services.AddSingleton(config.GetSection("LoginProtection").Get<LoginProtectionSettings>() ?? new LoginProtectionSettings());
+        services.AddSingleton<RefreshCookie>();
 
         // 5. Application services
         services.AddScoped<IAuthService,  AuthService>();
@@ -60,20 +66,21 @@ public static class ServiceCollectionExtensions
         services.AddValidatorsFromAssemblyContaining<RegisterDriverRequestValidator>();
 
         // 7. HttpClient
-        services.AddHttpClient("Google");
+        services.AddHttpClient("Google", client => client.Timeout = TimeSpan.FromSeconds(20))
+            .AddExternalServiceResilience();
 
         // 7b. MassTransit + RabbitMQ — publish-only (no consumers here; Auth has
         //     nothing to consume). Wired in specifically so IPublishEndpoint is
         //     available for RabbitMqEventPublisher — see build spec §3.
         services.AddMassTransit(x =>
         {
+            x.ReportBrokerAsDegraded();
+
+            x.AddAuthOutbox();
+
             x.UsingRabbitMq((ctx, cfg) =>
             {
-                cfg.Host(config["RabbitMq:Host"] ?? "localhost", "/", h =>
-                {
-                    h.Username(config["RabbitMq:Username"] ?? "guest");
-                    h.Password(config["RabbitMq:Password"] ?? "guest");
-                });
+                cfg.UseServiceHost(config);
 
                 cfg.ConfigureEndpoints(ctx);
             });

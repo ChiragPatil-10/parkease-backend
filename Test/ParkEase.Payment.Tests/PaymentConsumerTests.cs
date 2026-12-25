@@ -45,6 +45,8 @@ public class PaymentConsumerTests
                 x.AddConsumer<BookingCreatedEventConsumer>();
                 x.AddConsumer<BookingCancelledEventConsumer>();
                 x.AddConsumer<BookingCompletedEventConsumer>();
+                x.AddConfigureEndpointsCallback((_, cfg) =>
+                    cfg.UseMessageRetry(r => r.Immediate(PaymentRetry.Intervals.Length))); // as in the service, without the waits
             })
             .BuildServiceProvider(true);
 
@@ -121,6 +123,56 @@ public class PaymentConsumerTests
             Assert.That(saved!.Status, Is.EqualTo(PaymentStatus.Failed));
             Assert.That(_publisher.Messages.OfType<PaymentFailedEvent>().Single().BookingId, Is.EqualTo(BookingId));
         });
+    }
+
+    [Test]
+    public async Task BookingCreated_WhenRazorpayIsAwayForAMoment_TriesAgain_AndKeepsTheBooking()
+    {
+        _gateway.OrderFailure  = new PaymentGatewayException("timeout", isTemporary: true);
+        _gateway.OrderFailures = 2;
+
+        await PublishCreated();
+
+        var saved = await _repo.GetByBookingIdAsync(BookingId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_gateway.OrderCalls, Is.EqualTo(3));
+            Assert.That(saved!.Status, Is.EqualTo(PaymentStatus.Created));
+            Assert.That(_publisher.Messages, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task BookingCreated_WhenRazorpayStaysAway_GivesUpAfterTheLastRetry_AndCancelsOnce()
+    {
+        _gateway.OrderFailure = new PaymentGatewayException("timeout", isTemporary: true);
+
+        await PublishCreated();
+
+        var saved = await _repo.GetByBookingIdAsync(BookingId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_gateway.OrderCalls, Is.EqualTo(PaymentRetry.Intervals.Length + 1));
+            Assert.That(saved!.Status, Is.EqualTo(PaymentStatus.Failed));
+            Assert.That(_publisher.Count<PaymentFailedEvent>(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task BookingCreated_WhenRazorpayRefuses_IsNotTriedAgain()
+    {
+        _gateway.OrderFailure = new PaymentGatewayException("HTTP 400");
+
+        await PublishCreated();
+
+        Assert.That(_gateway.OrderCalls, Is.EqualTo(1));
+    }
+
+    private async Task PublishCreated()
+    {
+        await _harness.Bus.Publish(new BookingCreatedEvent(
+            BookingId, DriverId, Guid.NewGuid(), Guid.NewGuid(), VehicleType.FourWheeler, 20m, DateTime.UtcNow));
+        await AssertConsumed<BookingCreatedEvent>();
     }
 
     [Test]

@@ -17,6 +17,7 @@ public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePas
             .MinimumLength(8).WithMessage("New password must be at least 8 characters.")
             .Matches(@"^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).+$")
             .WithMessage("Password must contain uppercase, lowercase, and a digit.")
+            .FitsBCrypt()
             .NotEqual(x => x.OldPassword).WithMessage("New password must differ from old password.");
     }
 }

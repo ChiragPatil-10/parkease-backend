@@ -179,7 +179,6 @@ public class ManagerLotBookingsTests
 
         _repo.Verify(r => r.GetByLotPagedAsync(It.IsAny<Guid>(), BookingStatus.Pending,
             It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        _repo.Verify(r => r.GetByLotIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ── Paging ───────────────────────────────────────────────────────────────

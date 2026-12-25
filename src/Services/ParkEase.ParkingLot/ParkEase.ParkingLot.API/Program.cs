@@ -1,32 +1,17 @@
-
-
 using ParkEase.ParkingLot.API.Json;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using ParkEase.ParkingLot.API.Extensions;
 using ParkEase.ParkingLot.API.Middleware;
 using ParkEase.ParkingLot.Application.DTOs;
 using ParkEase.ParkingLot.Infrastructure.Data;
+using ParkEase.ServiceDefaults;
 using Serilog;
-using HealthChecks.NpgSql;
-using HealthChecks.Redis;
-using Serilog.Events;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 
 // ── Bootstrap Serilog ─────────────────────────────────────────────────────
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(outputTemplate:
-        "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/parkease-parkinglot-.log",
-        rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 7)
-    .CreateBootstrapLogger();
+ServiceLogging.UseBootstrapLogger();
 
 try
 {
@@ -34,34 +19,11 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // ── Kestrel: allow HTTP/1.1 (existing REST controllers) AND HTTP/2 (new
-    //    gRPC service) on the same port — same approach as ParkEase.Spot.API. ──
-    // ── Kestrel: dedicated HTTP/2-only endpoint for gRPC on port 6286, separate
-    //    from the existing REST port (5286). See ParkEase.Spot.API's Program.cs
-    //    comment for why Http1AndHttp2-on-one-port doesn't actually work
-    //    without TLS (confirmed via a real local run). ──────────────────────
-    builder.WebHost.ConfigureKestrel(options =>
-    {
-        options.ListenLocalhost(5286, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1); // REST, explicit alongside gRPC below to avoid relying on launchSettings/config merge behavior
-        options.ListenLocalhost(6286, listenOptions =>
-            listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2); // gRPC-only, cleartext (h2c)
-    });
+    // REST and internal gRPC on separate ports; see ServiceEndpoints (Endpoints:Host, RestPort, GrpcPort).
+    builder.UseServiceEndpoints(restPort: 5286, grpcPort: 6286);
 
-    // ── Serilog ───────────────────────────────────────────────────────────
-    builder.Host.UseSerilog((ctx, services, config) =>
-        config
-            .ReadFrom.Configuration(ctx.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-            .WriteTo.Console(outputTemplate:
-                "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
-            .WriteTo.File("logs/parkease-parkinglot-.log",
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7));
+    builder.AddServiceLogging("parkinglot");
+    builder.AddServiceTelemetry("parkinglot");
 
     // ── Services ──────────────────────────────────────────────────────────
 
@@ -69,9 +31,9 @@ try
     builder.Services.AddEndpointsApiExplorer();
 
     // ── gRPC (internal, Booking → ParkingLot AND Spot → ParkingLot) ─────────
-    builder.Services.AddSingleton<ParkEase.ParkingLot.API.Grpc.InternalKeyAuthInterceptor>();
+    builder.Services.AddSingleton<InternalKeyAuthInterceptor>();
     builder.Services.AddGrpc(options =>
-        options.Interceptors.Add<ParkEase.ParkingLot.API.Grpc.InternalKeyAuthInterceptor>());
+        options.Interceptors.Add<InternalKeyAuthInterceptor>());
 
     // Swagger with JWT support
     builder.Services.AddSwaggerGen(opts =>
@@ -121,41 +83,30 @@ try
     builder.Services.AddParkingLotServices(builder.Configuration);
 
     // Health checks
-    builder.Services.AddHealthChecks()
-    .AddNpgSql(builder.Configuration.GetConnectionString("DefaultConnection")!)
-    .AddRedis(builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379");
+    builder.Services.AddServiceHealthChecks(builder.Configuration, usesRedis: true);
+
     // ── Build ─────────────────────────────────────────────────────────────
     var app = builder.Build();
 
-    // ── Auto-migrate ──────────────────────────────────────────────────────
-    using (var scope = app.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<ParkingLotDbContext>();
-        try
-        {
-            await db.Database.MigrateAsync();
-            Log.Information("Database migration applied successfully");
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Database migration failed");
-        }
-    }
+    // Applies or checks the migrations; any failure stops the service. False after "--migrate".
+    if (!await app.PrepareDatabaseAsync<ParkingLotDbContext>(args))
+        return;
 
     // ── Middleware pipeline (ORDER MATTERS) ───────────────────────────────
 
     // 1. Serilog request logging
-    app.UseSerilogRequestLogging(opts =>
-        opts.MessageTemplate =
-            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms");
+    app.UseServiceRequestLogging();
 
     // 2. Global exception handler — must be FIRST
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-    // 3. Swagger — dev only
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase ParkingLot v1"));
+    // 3. Swagger, Development only
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(c =>
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "ParkEase ParkingLot v1"));
+    }
 
     // 4. Routing
     app.UseRouting();
@@ -165,7 +116,7 @@ try
     app.UseAuthorization();
 
     // 6. Health check endpoint
-    app.MapHealthChecks("/health");
+    app.MapServiceHealthChecks();
 
     // 7. Controllers
     app.MapControllers();
@@ -178,6 +129,7 @@ try
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "ParkEase.ParkingLot terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

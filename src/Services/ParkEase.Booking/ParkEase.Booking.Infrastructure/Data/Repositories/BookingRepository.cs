@@ -16,29 +16,23 @@ public sealed class BookingRepository : IBookingRepository
     public Task<BookingEntity?> GetByIdAsync(Guid bookingId, CancellationToken ct = default)
         => _db.Bookings.FirstOrDefaultAsync(b => b.BookingId == bookingId, ct);
 
-    public async Task<IEnumerable<BookingEntity>> GetByDriverIdAsync(Guid driverId, CancellationToken ct = default)
-        => await _db.Bookings
-                    .Where(b => b.DriverId == driverId)
-                    .OrderByDescending(b => b.CreatedAt)
-                    .ToListAsync(ct);
+    public Task<IReadOnlyList<BookingEntity>> GetByDriverPagedAsync(
+        Guid driverId, BookingStatus? status, int page, int pageSize, CancellationToken ct = default)
+        => PageAsync(_db.Bookings.Where(b => b.DriverId == driverId), status, page, pageSize, ct);
 
-    public async Task<IEnumerable<BookingEntity>> GetByLotIdAsync(Guid lotId, CancellationToken ct = default)
-        => await _db.Bookings
-                    .Where(b => b.LotId == lotId)
-                    .OrderByDescending(b => b.CreatedAt)
-                    .ToListAsync(ct);
-
-    public async Task<IReadOnlyList<BookingEntity>> GetByLotPagedAsync(
+    public Task<IReadOnlyList<BookingEntity>> GetByLotPagedAsync(
         Guid lotId, BookingStatus? status, int page, int pageSize, CancellationToken ct = default)
-    {
-        var query = _db.Bookings
-                       .AsNoTracking()
-                       .Where(b => b.LotId == lotId && b.Status != BookingStatus.Pending);
+        => PageAsync(_db.Bookings.Where(b => b.LotId == lotId && b.Status != BookingStatus.Pending),
+            status, page, pageSize, ct);
 
+    private static async Task<IReadOnlyList<BookingEntity>> PageAsync(
+        IQueryable<BookingEntity> query, BookingStatus? status, int page, int pageSize, CancellationToken ct)
+    {
         if (status is not null)
             query = query.Where(b => b.Status == status.Value);
 
         return await query
+                     .AsNoTracking()
                      .OrderByDescending(b => b.CreatedAt)
                      .ThenBy(b => b.BookingId)
                      .Skip((page - 1) * pageSize)

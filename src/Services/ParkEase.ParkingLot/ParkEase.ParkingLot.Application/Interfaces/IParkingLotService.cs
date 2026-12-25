@@ -7,6 +7,11 @@ public interface IParkingLotService
     // CRUD
     Task<LotResponse> CreateAsync(Guid managerId, CreateLotRequest req, CancellationToken ct = default);
     Task<LotResponse> GetByIdAsync(Guid lotId, CancellationToken ct = default);
+    /// <summary>
+    /// For the public page: a lot that is not approved is visible only to its manager and to admins, and the admin's
+    /// feedback too. GetByIdAsync is for the other services.
+    /// </summary>
+    Task<LotResponse> GetForVisitorAsync(Guid lotId, Guid? visitorId, bool isAdmin, CancellationToken ct = default);
     Task<LotResponse> UpdateAsync(Guid lotId, Guid requesterId, UpdateLotRequest req, CancellationToken ct = default);
     Task DeleteAsync(Guid lotId, Guid requesterId, bool isAdmin, CancellationToken ct = default);
 

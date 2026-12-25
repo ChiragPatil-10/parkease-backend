@@ -67,7 +67,7 @@ public class PasswordResetTests
         _refreshRepo = new RefreshTokenRepository(_db);
         _sut = new PasswordResetService(
             new UserRepository(_db), new PasswordResetTokenRepository(_db), _refreshRepo,
-            _hasher, _tokens, _publisher, new PasswordResetSettings());
+            _hasher, _tokens, _publisher, new PasswordResetSettings(), new NoTransaction(), Mock.Of<ILoginThrottle>());
     }
 
     [TearDown] public void TearDown() => _db.Dispose();
@@ -301,7 +301,7 @@ public class PasswordResetTests
     [Test]
     public async Task ForgotPasswordEndpoint_ReturnsTheSame200AndMessage_ForEveryEmail()
     {
-        var controller = new AuthController(Mock.Of<IAuthService>(), _sut);
+        var controller = new AuthController(Mock.Of<IAuthService>(), _sut, TestCookie.Default);
         await AddDriverAsync();
 
         var known   = (OkObjectResult)await controller.ForgotPassword(new ForgotPasswordRequest("alice@example.test"), default);
@@ -352,7 +352,7 @@ public class PasswordResetTests
                     .ThrowsAsync(new InvalidOperationException("broker down"));
         var logger = new CapturingLogger();
 
-        await new RabbitMqEventPublisher(endpoint.Object, logger).PublishAsync(evt);
+        await new RabbitMqEventPublisher(endpoint.Object, _db, logger).PublishAsync(evt);
 
         Assert.That(logger.Entries, Is.Not.Empty);
         Assert.That(logger.Entries, Has.None.Contain(evt.ResetToken));
@@ -361,13 +361,13 @@ public class PasswordResetTests
     }
 
     [Test]
-    public async Task Publisher_StillLogsThePayloadOfOrdinaryEvents()
+    public async Task Publisher_NeverLogsPersonalData()
     {
         var evt = new PasswordChangedEvent(Guid.NewGuid(), "alice@example.test", "Alice", DateTime.UtcNow);
         var logger = new CapturingLogger();
 
-        await new RabbitMqEventPublisher(Mock.Of<IPublishEndpoint>(), logger).PublishAsync(evt);
+        await new RabbitMqEventPublisher(Mock.Of<IPublishEndpoint>(), _db, logger).PublishAsync(evt);
 
-        Assert.That(logger.Entries.Single(), Does.Contain("alice@example.test"));
+        Assert.That(logger.Entries.Single(), Does.Contain(nameof(PasswordChangedEvent)).And.Not.Contains("alice@example.test"));
     }
 }

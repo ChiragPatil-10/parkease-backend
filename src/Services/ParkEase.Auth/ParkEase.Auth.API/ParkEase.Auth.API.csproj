@@ -7,8 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
-    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" Version="8.0.1" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.0">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.34">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -28,5 +27,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>fce5644b-65f0-42a5-ac1d-984d8ed251f2</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\ParkEase.ServiceDefaults\ParkEase.ServiceDefaults.csproj" />
+  </ItemGroup>
 
 </Project>

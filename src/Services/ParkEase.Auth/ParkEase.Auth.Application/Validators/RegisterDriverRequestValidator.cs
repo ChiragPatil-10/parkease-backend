@@ -21,7 +21,8 @@ public sealed class RegisterDriverRequestValidator : AbstractValidator<RegisterD
             .NotEmpty().WithMessage("Password is required.")
             .MinimumLength(8).WithMessage("Password must be at least 8 characters.")
             .Matches(@"^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).+$")
-            .WithMessage("Password must contain uppercase, lowercase, and a digit.");
+            .WithMessage("Password must contain uppercase, lowercase, and a digit.")
+            .FitsBCrypt();
 
         RuleFor(x => x.Phone)
             .Matches(@"^[0-9+\-\s]{5,20}$")

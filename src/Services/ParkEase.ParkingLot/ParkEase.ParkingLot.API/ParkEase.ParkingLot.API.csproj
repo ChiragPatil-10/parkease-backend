@@ -8,22 +8,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-   
-   
-    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" Version="8.0.1" />
-    <PackageReference Include="AspNetCore.HealthChecks.Redis" Version="8.0.1" />
     <PackageReference Include="AutoMapper" Version="16.3.0" />
    
     <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
    
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.34" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.26" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.7" />
-    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.34" />
     <PackageReference Include="Grpc.AspNetCore" Version="2.63.0" />
 
   </ItemGroup>
@@ -47,6 +40,10 @@
     <Protobuf Include="..\..\..\..\protos\auth.proto" GrpcServices="Client" />
     <!-- Active bookings of a lot, asked before the lot is deleted. -->
     <Protobuf Include="..\..\..\..\protos\booking.proto" GrpcServices="Client" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\ParkEase.ServiceDefaults\ParkEase.ServiceDefaults.csproj" />
   </ItemGroup>
 
 </Project>

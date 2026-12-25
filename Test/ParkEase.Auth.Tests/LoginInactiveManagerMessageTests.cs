@@ -35,7 +35,7 @@ public class LoginInactiveManagerMessageTests
             RefreshTokenExpiryDays = 30
         }));
         _sut = new AuthService(_users.Object, Mock.Of<IRefreshTokenRepository>(), _apps.Object,
-            new PasswordHasher(), tokens, Mock.Of<IGoogleOAuthService>(), Mock.Of<IEventPublisher>());
+            new PasswordHasher(), tokens, Mock.Of<IGoogleOAuthService>(), Mock.Of<IEventPublisher>(), new NoTransaction(), Mock.Of<ILoginThrottle>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
     }
 
     private string LoginMessage(User user, ApplicationStatus? latest)

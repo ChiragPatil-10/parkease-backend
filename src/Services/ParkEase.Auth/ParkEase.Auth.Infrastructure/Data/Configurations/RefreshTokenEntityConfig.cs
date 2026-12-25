@@ -38,6 +38,18 @@ public sealed class RefreshTokenEntityConfig : IEntityTypeConfiguration<RefreshT
                .HasColumnName("is_revoked")
                .HasDefaultValue(false);
 
+        builder.Property(t => t.FamilyId)
+               .HasColumnName("family_id");
+
+        builder.HasIndex(t => t.FamilyId)
+               .HasDatabaseName("ix_refresh_tokens_family_id");
+
+        builder.Property(t => t.RotatedAt)
+               .HasColumnName("rotated_at");
+
+        // Two requests cannot both exchange the same token (PostgreSQL xmin system column).
+        builder.Property(t => t.XMin).HasColumnName("xmin").IsRowVersion();
+
         builder.Property(t => t.CreatedAt)
                .HasColumnName("created_at");
 

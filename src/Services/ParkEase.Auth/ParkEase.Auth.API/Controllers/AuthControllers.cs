@@ -16,11 +16,13 @@ public sealed class AuthController : ControllerBase
 
     private readonly IAuthService          _authService;
     private readonly IPasswordResetService _passwordReset;
+    private readonly RefreshCookie         _cookie;
 
-    public AuthController(IAuthService authService, IPasswordResetService passwordReset)
+    public AuthController(IAuthService authService, IPasswordResetService passwordReset, RefreshCookie cookie)
     {
         _authService   = authService;
         _passwordReset = passwordReset;
+        _cookie        = cookie;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -40,7 +42,7 @@ public sealed class AuthController : ControllerBase
         CancellationToken ct)
     {
         var result = await _authService.RegisterDriverAsync(request, ct);
-        return CreatedAtAction(nameof(GetProfile), ApiResponse<AuthResponse>.Ok(result, "Registration successful."));
+        return CreatedAtAction(nameof(GetProfile), SignedIn(result, "Registration successful."));
     }
 
     /// <summary>Submit a manager application — account pending admin approval.</summary>
@@ -71,7 +73,7 @@ public sealed class AuthController : ControllerBase
         CancellationToken ct)
     {
         var result = await _authService.LoginAsync(request, ct);
-        return Ok(ApiResponse<AuthResponse>.Ok(result, "Login successful."));
+        return Ok(SignedIn(result, "Login successful."));
     }
 
     /// <summary>Ask for a password reset link. Always the same response.</summary>
@@ -176,26 +178,36 @@ public sealed class AuthController : ControllerBase
     // PHASE 3 — Refresh token & Logout
     // ═══════════════════════════════════════════════════════════════════════
 
-    /// <summary>Issue a new JWT using a valid refresh token.</summary>
+    /// <summary>A new access token for the session in the refresh cookie. The cookie is replaced as well.</summary>
+    /// <response code="200">New access token and the user.</response>
+    /// <response code="401">No cookie, or the session has ended. The cookie is removed.</response>
     [HttpPost("refresh")]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Refresh(
-        [FromBody] RefreshTokenRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> Refresh(CancellationToken ct)
     {
-        var result = await _authService.RefreshTokenAsync(request.RefreshToken, ct);
-        return Ok(ApiResponse<AuthResponse>.Ok(result, "Token refreshed."));
+        if (_cookie.Read(Request) is not { Length: > 0 } token)
+            return Unauthorized(ApiResponse<object>.Fail("You are not signed in."));
+
+        try
+        {
+            return Ok(SignedIn(await _authService.RefreshTokenAsync(token, ct), "Token refreshed."));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _cookie.Delete(Response);
+            return Unauthorized(ApiResponse<object>.Fail(ex.Message));
+        }
     }
 
-    /// <summary>Logout — invalidates the supplied refresh token.</summary>
+    /// <summary>Logout: ends the session in the refresh cookie and removes the cookie.</summary>
     [HttpPost("logout")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Logout(
-        [FromBody] LogoutRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> Logout(CancellationToken ct)
     {
-        await _authService.LogoutAsync(request.RefreshToken, ct);
+        _cookie.Delete(Response);
+        if (_cookie.Read(Request) is { Length: > 0 } token)
+            await _authService.LogoutAsync(token, ct);
         return Ok(ApiResponse<object>.Ok(new { }, "Logged out successfully."));
     }
 
@@ -212,7 +224,13 @@ public sealed class AuthController : ControllerBase
         CancellationToken ct)
     {
         var result = await _authService.GoogleOAuthAsync(request.Code, ct);
-        return Ok(ApiResponse<AuthResponse>.Ok(result, "OAuth login successful."));
+        return Ok(SignedIn(result, "OAuth login successful."));
+    }
+
+    private ApiResponse<AuthResponse> SignedIn(AuthResponse result, string message)
+    {
+        _cookie.Write(Response, result.RefreshToken!);
+        return ApiResponse<AuthResponse>.Ok(result, message);
     }
 
     // ── Helper ────────────────────────────────────────────────────────────

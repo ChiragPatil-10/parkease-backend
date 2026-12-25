@@ -24,6 +24,7 @@ public sealed class NotificationRepository : INotificationRepository
         (page, pageSize) = HistoryPaging.Clamp(page, pageSize);
 
         return await _db.NotificationLogs
+            .AsNoTracking()
             .Where(n => n.RecipientEmail == email)
             .OrderByDescending(n => n.SentAt)
             .ThenByDescending(n => n.Id)

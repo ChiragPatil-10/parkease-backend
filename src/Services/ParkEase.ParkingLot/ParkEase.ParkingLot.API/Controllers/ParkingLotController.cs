@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ParkEase.ParkingLot.Application.DTOs;
 using ParkEase.ParkingLot.Application.Interfaces;
+using ParkEase.ServiceDefaults;
 
 namespace ParkEase.ParkingLot.API.Controllers;
 
@@ -53,7 +54,9 @@ public sealed class ParkingLotController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
-        var result = await _service.GetByIdAsync(id, ct);
+        // No sign-in needed, but a manager or admin who is signed in sees more.
+        Guid? visitor = User.Identity?.IsAuthenticated == true ? GetCurrentUserId() : null;
+        var result = await _service.GetForVisitorAsync(id, visitor, User.IsInRole("Admin"), ct);
         return Ok(ApiResponse<LotResponse>.Ok(result));
     }
 
@@ -263,9 +266,7 @@ public sealed class ParkingLotController : ControllerBase
 
     private void ValidateInternalKey(string? providedKey)
     {
-        var expected = _config["InternalApi:ServiceKey"];
-
-        if (string.IsNullOrWhiteSpace(expected) || providedKey != expected)
+        if (!InternalKey.Matches(_config[InternalKey.ConfigKey], providedKey))
             throw new UnauthorizedAccessException("Invalid internal service key.");
     }
 }
