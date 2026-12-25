@@ -17,6 +17,7 @@ public sealed class ParkingLotRepository : IParkingLotRepository
     public async Task<IEnumerable<ParkingLotEntity>> GetByManagerAsync(
         Guid managerId, CancellationToken ct = default)
         => await _db.ParkingLots
+                    .AsNoTracking()
                     .Where(p => p.ManagerId == managerId)
                     .OrderByDescending(p => p.CreatedAt)
                     .ToListAsync(ct);
@@ -24,6 +25,7 @@ public sealed class ParkingLotRepository : IParkingLotRepository
     public async Task<IEnumerable<ParkingLotEntity>> GetPendingAsync(
         CancellationToken ct = default)
         => await _db.ParkingLots
+                    .AsNoTracking()
                     .Where(p => p.ApprovalStatus == ApprovalStatus.Pending)
                     .OrderBy(p => p.CreatedAt)
                     .ToListAsync(ct);
@@ -31,7 +33,7 @@ public sealed class ParkingLotRepository : IParkingLotRepository
     public async Task<(IEnumerable<ParkingLotEntity> Items, int TotalCount)> GetAllAsync(
         int page, int pageSize, CancellationToken ct = default)
     {
-        var query = _db.ParkingLots.AsQueryable();
+        var query = _db.ParkingLots.AsNoTracking();
         var total = await query.CountAsync(ct);
         var items = await query
             .OrderByDescending(p => p.CreatedAt)
@@ -47,6 +49,7 @@ public sealed class ParkingLotRepository : IParkingLotRepository
         int page, int pageSize, CancellationToken ct = default)
     {
         var query = _db.ParkingLots
+            .AsNoTracking()
             .Where(p => p.IsApproved && p.City == city);
 
         if (minPrice.HasValue)
@@ -78,6 +81,7 @@ public sealed class ParkingLotRepository : IParkingLotRepository
     {
         // Only approved lots are ever shown to drivers
         var query = _db.ParkingLots
+            .AsNoTracking()
             .Where(p => p.IsApproved
                      && p.Latitude  >= minLat && p.Latitude  <= maxLat
                      && p.Longitude >= minLng && p.Longitude <= maxLng);

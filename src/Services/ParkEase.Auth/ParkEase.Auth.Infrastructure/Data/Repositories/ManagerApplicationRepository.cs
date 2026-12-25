@@ -22,7 +22,7 @@ public sealed class ManagerApplicationRepository : IManagerApplicationRepository
     public async Task<(IEnumerable<ManagerApplication> Items, int TotalCount)> GetAllAsync(
         ApplicationStatus? statusFilter, int page, int pageSize, CancellationToken ct = default)
     {
-        var query = _db.ManagerApplications.AsQueryable();
+        var query = _db.ManagerApplications.AsNoTracking();
 
         if (statusFilter.HasValue)
             query = query.Where(a => a.Status == statusFilter.Value);

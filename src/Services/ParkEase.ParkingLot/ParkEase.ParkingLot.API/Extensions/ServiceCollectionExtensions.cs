@@ -64,8 +64,8 @@ public static class ServiceCollectionExtensions
             client.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
             client.DefaultRequestHeaders.UserAgent.ParseAdd(
                 "ParkEase/1.0 (parking system; contact@parkease.com)");
-            client.Timeout = TimeSpan.FromSeconds(10);
-        });
+            client.Timeout = Timeout.InfiniteTimeSpan; // the limits below apply
+        }).AddExternalServiceResilience(retries: 1);
 
         services.AddScoped<INominatimService>(sp =>
             sp.GetRequiredService<NominatimService>());

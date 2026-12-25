@@ -54,7 +54,9 @@ public sealed class ParkingLotController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
-        var result = await _service.GetByIdAsync(id, ct);
+        // No sign-in needed, but a manager or admin who is signed in sees more.
+        Guid? visitor = User.Identity?.IsAuthenticated == true ? GetCurrentUserId() : null;
+        var result = await _service.GetForVisitorAsync(id, visitor, User.IsInRole("Admin"), ct);
         return Ok(ApiResponse<LotResponse>.Ok(result));
     }
 

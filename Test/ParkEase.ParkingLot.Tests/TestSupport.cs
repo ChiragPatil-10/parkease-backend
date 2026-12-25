@@ -1,6 +1,5 @@
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ParkEase.ParkingLot.Application.DTOs;
@@ -77,7 +76,7 @@ internal sealed class Harness : IDisposable
             NullLoggerFactory.Instance).CreateMapper();
 
         Service = new ParkingLotService(
-            Repo, Geocoder, Mock.Of<IDistributedCache>(), Events, mapper, Names, Bookings,
+            Repo, Geocoder, Events, mapper, Names, Bookings,
             NullLogger<ParkingLotService>.Instance);
     }
 

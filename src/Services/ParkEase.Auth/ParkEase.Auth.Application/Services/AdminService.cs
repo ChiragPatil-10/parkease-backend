@@ -76,6 +76,11 @@ public sealed class AdminService : IAdminService
         return MapToSummary(user, await LatestApplicationAsync(user, ct));
     }
 
+    public async Task<IReadOnlyList<UserContactDto>> GetContactsAsync(
+        IReadOnlyCollection<Guid> userIds, CancellationToken ct = default)
+        => (await _users.GetByIdsAsync(userIds, ct))
+            .Select(u => new UserContactDto(u.UserId, u.Email, u.FullName)).ToList();
+
     public Task SuspendUserAsync(
         Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default)
         => _unit.RunAsync(() => SuspendUserCoreAsync(actorId, targetId, ipAddress, ct), ct);

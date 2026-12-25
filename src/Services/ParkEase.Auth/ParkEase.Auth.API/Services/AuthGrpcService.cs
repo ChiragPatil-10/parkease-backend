@@ -46,6 +46,24 @@ public sealed class AuthGrpcService : AuthInternalService.AuthInternalServiceBas
         }
     }
 
+    public const int MaxContacts = 100;
+
+    public override async Task<UserContactsMessage> GetUserContacts(
+        GetUserContactsRequest request, ServerCallContext context)
+    {
+        if (request.UserIds.Count > MaxContacts)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, $"At most {MaxContacts} users per call."));
+
+        var ids      = request.UserIds.Select(id => ParseGuid(id, nameof(request.UserIds))).ToList();
+        var response = new UserContactsMessage();
+        foreach (var user in await _adminService.GetContactsAsync(ids, context.CancellationToken))
+            response.Users.Add(new UserContactMessage
+            {
+                UserId = user.UserId.ToString(), Email = user.Email, FullName = user.FullName
+            });
+        return response;
+    }
+
     private static Guid ParseGuid(string value, string fieldName)
     {
         if (!Guid.TryParse(value, out var parsed))

@@ -19,160 +19,100 @@ public class AuthManagerNameResolverTests
             => Entries.Add((logLevel, formatter(state, exception)));
     }
 
-    private static AsyncUnaryCall<UserContactMessage> Ok(GetUserContactRequest r, string name, string email = "x@example.test")
-        => new(Task.FromResult(new UserContactMessage { UserId = r.UserId, Email = email, FullName = name }),
-            Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), () => { });
+    private readonly List<GetUserContactsRequest> _calls = [];
+    private readonly Dictionary<Guid, string> _users = [];
+    private readonly Guid _asha = Guid.NewGuid(), _bala = Guid.NewGuid();
+    private Mock<AuthInternalService.AuthInternalServiceClient> _client = null!;
+    private ListLogger _log = null!;
+    private AuthManagerNameResolver _sut = null!;
 
-    private static AsyncUnaryCall<UserContactMessage> Fail(StatusCode code)
-        => new(Task.FromException<UserContactMessage>(new RpcException(new Status(code, "boom"))),
-            Task.FromResult(new Metadata()), () => new Status(code, "boom"), () => new Metadata(), () => { });
-
-    private static (AuthManagerNameResolver Sut, Mock<AuthInternalService.AuthInternalServiceClient> Client, ListLogger Log)
-        Build(Func<GetUserContactRequest, AsyncUnaryCall<UserContactMessage>> handler)
+    [SetUp]
+    public void SetUp()
     {
-        var client = new Mock<AuthInternalService.AuthInternalServiceClient>();
-        AdminListTests.SetupCall(client, handler);
-        var log = new ListLogger();
-        return (new AuthManagerNameResolver(client.Object, log), client, log);
+        _calls.Clear();
+        _users.Clear();
+        _users[_asha] = "  Asha Rao ";
+        _users[_bala] = "Bala Iyer";
+        _client = new Mock<AuthInternalService.AuthInternalServiceClient>();
+        AdminListTests.SetupCall(_client, Answer);
+        _log = new ListLogger();
+        _sut = new AuthManagerNameResolver(_client.Object, _log);
     }
 
-    [Test]
-    public async Task ResolvesNames_ByManagerId()
+    private AsyncUnaryCall<UserContactsMessage> Answer(GetUserContactsRequest request)
     {
-        var a = Guid.NewGuid();
-        var b = Guid.NewGuid();
-        var (sut, _, _) = Build(r => Ok(r, r.UserId == a.ToString() ? "  Asha Rao " : "Bala Iyer"));
-
-        var result = await sut.ResolveAsync(new[] { a, b });
-
-        Assert.That(result[a], Is.EqualTo("Asha Rao"));
-        Assert.That(result[b], Is.EqualTo("Bala Iyer"));
+        _calls.Add(request);
+        var message = new UserContactsMessage();
+        message.Users.AddRange(request.UserIds.Where(id => _users.ContainsKey(Guid.Parse(id))).Select(id =>
+            new UserContactMessage { UserId = id, Email = "x@example.test", FullName = _users[Guid.Parse(id)] }));
+        return Call(Task.FromResult(message));
     }
 
-    [Test]
-    public async Task EachDistinctId_IsLookedUpExactlyOnce()
-    {
-        var a = Guid.NewGuid();
-        var b = Guid.NewGuid();
-        var (sut, client, _) = Build(r => Ok(r, "N"));
-
-        var result = await sut.ResolveAsync(new[] { a, b, a, a, b });
-
-        Assert.That(result.Keys, Is.EquivalentTo(new[] { a, b }));
-        client.Verify(c => c.GetUserContactAsync(
-            It.Is<GetUserContactRequest>(r => r.UserId == a.ToString()),
-            It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()), Times.Once);
-        client.Verify(c => c.GetUserContactAsync(
-            It.Is<GetUserContactRequest>(r => r.UserId == b.ToString()),
-            It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
+    private static AsyncUnaryCall<UserContactsMessage> Call(Task<UserContactsMessage> result) =>
+        new(result, Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), () => { });
 
     [Test]
-    public async Task NoMoreThanFourCalls_RunAtOnce_ButTheyDoRunInParallel()
+    public async Task ResolvesAllNames_WithOneCall_AndEachIdOnce()
     {
-        var inFlight = 0;
-        var maxInFlight = 0;
-        var calls = 0;
-        var ids = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToList();
+        var unknown = Guid.NewGuid();
 
-        var (sut, _, _) = Build(r =>
-        {
-            var now = Interlocked.Increment(ref inFlight);
-            int seen;
-            while ((seen = Volatile.Read(ref maxInFlight)) < now &&
-                   Interlocked.CompareExchange(ref maxInFlight, now, seen) != seen) { }
-            Interlocked.Increment(ref calls);
-
-            var task = Task.Run(async () =>
-            {
-                await Task.Delay(60);
-                Interlocked.Decrement(ref inFlight);
-                return new UserContactMessage { UserId = r.UserId, FullName = "N" };
-            });
-            return new AsyncUnaryCall<UserContactMessage>(task, Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess, () => new Metadata(), () => { });
-        });
-
-        var result = await sut.ResolveAsync(ids);
+        var result = await _sut.ResolveAsync(new[] { _asha, _bala, _asha, unknown });
 
         Assert.Multiple(() =>
         {
-            Assert.That(result, Has.Count.EqualTo(12));
-            Assert.That(calls, Is.EqualTo(12));
-            Assert.That(maxInFlight, Is.LessThanOrEqualTo(AuthManagerNameResolver.MaxParallelCalls));
-            Assert.That(maxInFlight, Is.GreaterThan(1), "lookups should overlap");
+            Assert.That(result[_asha], Is.EqualTo("Asha Rao"));
+            Assert.That(result[_bala], Is.EqualTo("Bala Iyer"));
+            Assert.That(result[unknown], Is.Null);
+            Assert.That(_calls.Single().UserIds, Has.Count.EqualTo(3).And.Unique);
         });
     }
 
-    [TestCase(StatusCode.NotFound)]
+    [Test]
+    public async Task MoreThanTheLimit_IsSentInParts()
+    {
+        await _sut.ResolveAsync(Enumerable.Range(0, 250).Select(_ => Guid.NewGuid()));
+
+        Assert.That(_calls.Select(c => c.UserIds.Count), Is.EqualTo(new[] { 100, 100, 50 }));
+    }
+
     [TestCase(StatusCode.Unavailable)]
     [TestCase(StatusCode.DeadlineExceeded)]
     [TestCase(StatusCode.Unauthenticated)]
-    public async Task RpcFailure_GivesNullName_AndAWarningWithoutPersonalData(StatusCode code)
+    [TestCase(StatusCode.Unimplemented)] // an older Auth during a deployment
+    public async Task RpcFailure_GivesNullNames_AndAWarning(StatusCode code)
     {
-        var id = Guid.NewGuid();
-        var (sut, _, log) = Build(_ => Fail(code));
+        AdminListTests.SetupCall(_client, _ =>
+            Call(Task.FromException<UserContactsMessage>(new RpcException(new Status(code, "secret detail")))));
 
-        var result = await sut.ResolveAsync(new[] { id });
+        var result = await _sut.ResolveAsync(new[] { _asha });
 
-        Assert.That(result[id], Is.Null);
-        var warning = log.Entries.Single();
+        Assert.That(result[_asha], Is.Null);
+        var warning = _log.Entries.Single();
         Assert.That(warning.Level, Is.EqualTo(LogLevel.Warning));
-        Assert.That(warning.Message, Does.Contain(id.ToString()).And.Contain(code.ToString()));
-    }
-
-    [Test]
-    public async Task OneFailure_DoesNotAffectTheOthers_AndLogsNoNameOrEmail()
-    {
-        var good = Guid.NewGuid();
-        var bad = Guid.NewGuid();
-        var (sut, _, log) = Build(r => r.UserId == bad.ToString()
-            ? Fail(StatusCode.NotFound)
-            : Ok(r, "Asha Rao", "asha.rao@example.test"));
-
-        var result = await sut.ResolveAsync(new[] { good, bad });
-
-        Assert.That(result[good], Is.EqualTo("Asha Rao"));
-        Assert.That(result[bad], Is.Null);
-        foreach (var entry in log.Entries)
-        {
-            Assert.That(entry.Message, Does.Not.Contain("Asha"));
-            Assert.That(entry.Message, Does.Not.Contain("@"));
-        }
+        Assert.That(warning.Message, Does.Contain(code.ToString()).And.Not.Contain("secret detail"));
     }
 
     [Test]
     public async Task UnexpectedException_GivesNullName()
     {
-        var id = Guid.NewGuid();
-        var (sut, _, log) = Build(_ => throw new InvalidOperationException("secret detail"));
+        AdminListTests.SetupCall(_client, _ => throw new InvalidOperationException("secret detail"));
 
-        var result = await sut.ResolveAsync(new[] { id });
-
-        Assert.That(result[id], Is.Null);
-        Assert.That(log.Entries.Single().Message, Does.Not.Contain("secret detail"));
+        Assert.That((await _sut.ResolveAsync(new[] { _asha }))[_asha], Is.Null);
+        Assert.That(_log.Entries.Single().Message, Does.Not.Contain("secret detail"));
     }
 
     [Test]
     public async Task BlankFullName_IsNull()
     {
-        var id = Guid.NewGuid();
-        var (sut, _, _) = Build(r => Ok(r, "   "));
-
-        Assert.That((await sut.ResolveAsync(new[] { id }))[id], Is.Null);
+        _users[_asha] = "   ";
+        Assert.That((await _sut.ResolveAsync(new[] { _asha }))[_asha], Is.Null);
     }
 
     [Test]
     public async Task EmptyInput_MakesNoCalls()
     {
-        var (sut, client, _) = Build(r => Ok(r, "N"));
-
-        var result = await sut.ResolveAsync(Array.Empty<Guid>());
-
-        Assert.That(result, Is.Empty);
-        client.Verify(c => c.GetUserContactAsync(
-            It.IsAny<GetUserContactRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.That(await _sut.ResolveAsync(Array.Empty<Guid>()), Is.Empty);
+        Assert.That(_calls, Is.Empty);
     }
 
     [Test]
@@ -180,28 +120,17 @@ public class AuthManagerNameResolverTests
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        var (sut, _, _) = Build(r => Ok(r, "N"));
+        AdminListTests.SetupCall(_client, _ => Call(Task.FromCanceled<UserContactsMessage>(cts.Token)));
 
-        Assert.CatchAsync<OperationCanceledException>(() => sut.ResolveAsync(new[] { Guid.NewGuid() }, cts.Token));
+        Assert.CatchAsync<OperationCanceledException>(() => _sut.ResolveAsync(new[] { _asha }, cts.Token));
     }
 
     [Test]
-    public async Task EveryCall_CarriesADeadline()
+    public async Task TheCall_CarriesADeadline()
     {
-        DateTime? deadline = null;
-        var client = new Mock<AuthInternalService.AuthInternalServiceClient>();
-        client.Setup(c => c.GetUserContactAsync(
-                It.IsAny<GetUserContactRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns((GetUserContactRequest r, Metadata? _, DateTime? d, CancellationToken _) =>
-            {
-                deadline = d;
-                return Ok(r, "N");
-            });
-        var sut = new AuthManagerNameResolver(client.Object, new ListLogger());
+        await _sut.ResolveAsync(new[] { _asha });
 
-        await sut.ResolveAsync(new[] { Guid.NewGuid() });
-
-        Assert.That(deadline, Is.Not.Null);
-        Assert.That(deadline!.Value, Is.GreaterThan(DateTime.UtcNow).And.LessThanOrEqualTo(DateTime.UtcNow.AddSeconds(10)));
+        _client.Verify(c => c.GetUserContactsAsync(It.IsAny<GetUserContactsRequest>(), It.IsAny<Metadata>(),
+            It.Is<DateTime?>(d => d > DateTime.UtcNow && d <= DateTime.UtcNow.AddSeconds(10)), It.IsAny<CancellationToken>()));
     }
 }

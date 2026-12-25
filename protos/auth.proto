@@ -10,10 +10,21 @@ service AuthInternalService {
   // Returns NOT_FOUND status when the user doesn't exist, mirroring the
   // existing client's failure -> null mapping.
   rpc GetUserContact (GetUserContactRequest) returns (UserContactMessage);
+
+  // The same for up to 100 users at once. Users that don't exist are left out.
+  rpc GetUserContacts (GetUserContactsRequest) returns (UserContactsMessage);
 }
 
 message GetUserContactRequest {
   string user_id = 1; // Guid, string-encoded
+}
+
+message GetUserContactsRequest {
+  repeated string user_ids = 1; // Guids, string-encoded
+}
+
+message UserContactsMessage {
+  repeated UserContactMessage users = 1;
 }
 
 message UserContactMessage {

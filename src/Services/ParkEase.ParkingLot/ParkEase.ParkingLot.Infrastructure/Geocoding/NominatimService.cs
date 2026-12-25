@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using ParkEase.ParkingLot.Application.DTOs;
+using ParkEase.ParkingLot.Application.Exceptions;
 using ParkEase.ParkingLot.Application.Interfaces;
 
 namespace ParkEase.ParkingLot.Infrastructure.Geocoding;
@@ -18,11 +19,15 @@ namespace ParkEase.ParkingLot.Infrastructure.Geocoding;
 /// </summary>
 public sealed class NominatimService : INominatimService
 {
+    public const string UnavailableMessage =
+        "We couldn't look up this address right now. Please try again in a moment.";
+
     private readonly HttpClient _http;
     private readonly IDistributedCache _cache;
     private readonly ILogger<NominatimService> _logger;
 
-    // Nominatim allows max 1 request/second; semaphore enforces this.
+    // Nominatim allows 1 request per second. This holds for one instance of the service; more than one instance
+    // needs a shared limit first (see docs/DEPLOYMENT.md).
     private static readonly SemaphoreSlim _throttle = new(1, 1);
 
     private static readonly DistributedCacheEntryOptions CacheOptions = new()
@@ -86,8 +91,17 @@ public sealed class NominatimService : INominatimService
 
             _logger.LogInformation("Nominatim geocode request for '{Address}'", trimmed);
 
-            var response = await _http.GetAsync(url, ct);
-            response.EnsureSuccessStatusCode();
+            HttpResponseMessage response;
+            try
+            {
+                response = await _http.GetAsync(url, ct);
+                response.EnsureSuccessStatusCode();
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                // Down, too slow, or refused: not the address's fault.
+                throw new ServiceUnavailableException(UnavailableMessage, ex);
+            }
 
             var json = await response.Content.ReadAsStringAsync(ct);
             var results = JsonSerializer.Deserialize<List<NominatimResult>>(json, JsonOpts);

@@ -9,6 +9,8 @@ public interface IAdminService
     Task<PagedResponse<UserSummaryDto>> GetAllUsersAsync(
         UserRole? roleFilter, int page, int pageSize, CancellationToken ct = default);
     Task<UserSummaryDto> GetUserByIdAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>For the other services. Users that do not exist are left out.</summary>
+    Task<IReadOnlyList<UserContactDto>> GetContactsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct = default);
     Task SuspendUserAsync(Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default);
     Task ReactivateUserAsync(Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default);
     Task DeleteUserAsync(Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default);

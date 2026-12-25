@@ -254,8 +254,7 @@ public class AdminListTests
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private Application.Services.ParkingLotService ServiceWith(Application.Interfaces.IManagerNameResolver resolver)
-        => new(_h.Repo, new FakeGeocoder(), Mock.Of<Microsoft.Extensions.Caching.Distributed.IDistributedCache>(),
-            _h.Events,
+        => new(_h.Repo, new FakeGeocoder(), _h.Events,
             new AutoMapper.MapperConfiguration(
                 c => c.AddMaps(typeof(Application.Mappings.ParkingLotProfile).Assembly),
                 NullLoggerFactory.Instance).CreateMapper(),
@@ -263,8 +262,8 @@ public class AdminListTests
 
     internal static void SetupCall(
         Mock<AuthInternalService.AuthInternalServiceClient> client,
-        Func<GetUserContactRequest, AsyncUnaryCall<UserContactMessage>> handler)
-        => client.Setup(c => c.GetUserContactAsync(
-                It.IsAny<GetUserContactRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns((GetUserContactRequest r, Metadata? _, DateTime? _, CancellationToken _) => handler(r));
+        Func<GetUserContactsRequest, AsyncUnaryCall<UserContactsMessage>> handler)
+        => client.Setup(c => c.GetUserContactsAsync(
+                It.IsAny<GetUserContactsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns((GetUserContactsRequest r, Metadata? _, DateTime? _, CancellationToken _) => handler(r));
 }
