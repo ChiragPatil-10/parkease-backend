@@ -36,8 +36,7 @@ public class BookingOutboxTests
 
         public Task AddAsync(BookingEntity booking, CancellationToken ct = default) => inner.AddAsync(booking, ct);
         public Task<BookingEntity?> GetByIdAsync(Guid id, CancellationToken ct = default) => inner.GetByIdAsync(id, ct);
-        public Task<IEnumerable<BookingEntity>> GetByDriverIdAsync(Guid id, CancellationToken ct = default) => inner.GetByDriverIdAsync(id, ct);
-        public Task<IEnumerable<BookingEntity>> GetByLotIdAsync(Guid id, CancellationToken ct = default) => inner.GetByLotIdAsync(id, ct);
+        public Task<IReadOnlyList<BookingEntity>> GetByDriverPagedAsync(Guid id, BookingStatus? status, int page, int size, CancellationToken ct = default) => inner.GetByDriverPagedAsync(id, status, page, size, ct);
         public Task<IReadOnlyList<BookingEntity>> GetByLotPagedAsync(Guid id, BookingStatus? s, int p, int size, CancellationToken ct = default) => inner.GetByLotPagedAsync(id, s, p, size, ct);
         public Task<int> CountActiveByVehicleIdAsync(Guid id, CancellationToken ct = default) => inner.CountActiveByVehicleIdAsync(id, ct);
         public Task<int> CountActiveByLotIdAsync(Guid id, CancellationToken ct = default) => inner.CountActiveByLotIdAsync(id, ct);

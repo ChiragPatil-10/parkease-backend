@@ -18,6 +18,7 @@ public sealed class SpotRepository : ISpotRepository
 
     public async Task<IEnumerable<ParkingSpot>> GetByLotIdAsync(Guid lotId, CancellationToken ct = default)
         => await _db.Spots
+                    .AsNoTracking()
                     .Where(s => s.LotId == lotId)
                     .OrderBy(s => s.Floor)
                     .ThenBy(s => s.SpotNumber)

@@ -6,8 +6,9 @@ namespace ParkEase.Booking.Domain.Interfaces;
 public interface IBookingRepository
 {
     Task<BookingEntity?> GetByIdAsync(Guid bookingId, CancellationToken ct = default);
-    Task<IEnumerable<BookingEntity>> GetByDriverIdAsync(Guid driverId, CancellationToken ct = default);
-    Task<IEnumerable<BookingEntity>> GetByLotIdAsync(Guid lotId, CancellationToken ct = default);
+    /// <summary>A page of the driver's bookings, newest first (then by BookingId), in every status.</summary>
+    Task<IReadOnlyList<BookingEntity>> GetByDriverPagedAsync(
+        Guid driverId, BookingStatus? status, int page, int pageSize, CancellationToken ct = default);
     /// <summary>
     /// A page of the lot's bookings, newest first (then by BookingId), never including Pending bookings.
     /// Filtering and paging run in the database. <paramref name="status"/> must not be Pending.

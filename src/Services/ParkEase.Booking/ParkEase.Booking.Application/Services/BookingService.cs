@@ -207,11 +207,32 @@ public sealed class BookingService : IBookingService
         return ToResponse(booking);
     }
 
-    public async Task<IEnumerable<BookingResponse>> GetByDriverAsync(Guid driverId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<BookingResponse>> GetByDriverAsync(
+        Guid driverId, string? status, int page, int pageSize, CancellationToken ct = default)
     {
-        var bookings = await _repo.GetByDriverIdAsync(driverId, ct);
+        var filter = ParseStatus(status, Enum.GetValues<BookingStatus>());
+        (page, pageSize) = Clamp(page, pageSize);
+
+        var bookings = await _repo.GetByDriverPagedAsync(driverId, filter, page, pageSize, ct);
         return bookings.Select(ToResponse).ToList();
     }
+
+    /// <summary>Null for "all". Unknown values are rejected without echoing them.</summary>
+    private static BookingStatus? ParseStatus(string? status, IEnumerable<BookingStatus> allowed)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+            return null;
+
+        foreach (var s in allowed)
+            if (string.Equals(s.ToString(), status.Trim(), StringComparison.OrdinalIgnoreCase))
+                return s;
+        throw new ArgumentException("Unknown status filter.");
+    }
+
+    private static (int Page, int PageSize) Clamp(int page, int pageSize)
+        => (Math.Clamp(page, 1, MaxPage), Math.Clamp(pageSize, 1, MaxLotPageSize));
+
+    private const int MaxPage = 100_000; // keeps (page - 1) * pageSize inside an int
 
     public const int MaxLotPageSize = 50;
 
@@ -225,16 +246,7 @@ public sealed class BookingService : IBookingService
         Guid lotId, Guid managerId, string? status, int page, int pageSize, CancellationToken ct = default)
     {
         // Pending (unpaid holds) is never visible to managers; unknown values are rejected without echoing them.
-        BookingStatus? statusFilter = null;
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            var trimmed = status.Trim();
-            foreach (var s in ManagerVisibleStatuses)
-                if (string.Equals(s.ToString(), trimmed, StringComparison.OrdinalIgnoreCase))
-                    statusFilter = s;
-            if (statusFilter is null)
-                throw new ArgumentException("Unknown status filter.");
-        }
+        var statusFilter = ParseStatus(status, ManagerVisibleStatuses);
 
         // Fail closed: a lookup error other than "not found" propagates and nothing is queried.
         // A missing lot and someone else's lot are indistinguishable.
@@ -242,8 +254,7 @@ public sealed class BookingService : IBookingService
         if (lot is null || lot.ManagerId != managerId)
             throw new KeyNotFoundException($"Lot '{lotId}' not found.");
 
-        page     = page < 1 ? 1 : page;
-        pageSize = Math.Clamp(pageSize, 1, MaxLotPageSize);
+        (page, pageSize) = Clamp(page, pageSize);
 
         var bookings = await _repo.GetByLotPagedAsync(lotId, statusFilter, page, pageSize, ct);
         return bookings.Select(b => _mapper.Map<ManagerLotBookingResponse>(b)).ToList();

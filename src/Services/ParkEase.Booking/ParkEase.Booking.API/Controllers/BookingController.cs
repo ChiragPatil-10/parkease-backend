@@ -44,11 +44,16 @@ public sealed class BookingController : ControllerBase
 
     [Authorize(Roles = "Driver")]
     [HttpGet("my")]
-    [ProducesResponseType(typeof(ApiResponse<IEnumerable<BookingResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMy(CancellationToken ct)
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<BookingResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetMy(
+        [FromQuery] string? status,
+        CancellationToken ct,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var result = await _service.GetByDriverAsync(GetCurrentUserId(), ct);
-        return Ok(ApiResponse<IEnumerable<BookingResponse>>.Ok(result));
+        var result = await _service.GetByDriverAsync(GetCurrentUserId(), status, page, pageSize, ct);
+        return Ok(ApiResponse<IReadOnlyList<BookingResponse>>.Ok(result));
     }
 
     [Authorize(Roles = "Driver")]
