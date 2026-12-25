@@ -27,9 +27,35 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task UpdateAsync(RefreshToken token, CancellationToken ct = default)
+    public async Task<bool> TryRotateAsync(RefreshToken used, RefreshToken next, CancellationToken ct = default)
     {
-        _db.RefreshTokens.Update(token);
+        used.Rotate(DateTime.UtcNow);
+        _db.RefreshTokens.Add(next);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.Entry(used).State = EntityState.Detached;
+            _db.Entry(next).State = EntityState.Detached;
+            return false;
+        }
+    }
+
+    public Task<bool> FamilyIsActiveAsync(Guid familyId, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return _db.RefreshTokens.AnyAsync(t => t.FamilyId == familyId && !t.IsRevoked && t.ExpiresAt > now, ct);
+    }
+
+    public async Task RevokeFamilyAsync(Guid familyId, CancellationToken ct = default)
+    {
+        var active = await _db.RefreshTokens.Where(t => t.FamilyId == familyId && !t.IsRevoked).ToListAsync(ct);
+        foreach (var token in active)
+            token.Revoke();
+
         await _db.SaveChangesAsync(ct);
     }
 

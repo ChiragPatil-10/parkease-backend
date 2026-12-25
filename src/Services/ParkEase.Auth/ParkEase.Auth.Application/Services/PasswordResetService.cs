@@ -18,6 +18,8 @@ public sealed class PasswordResetService : IPasswordResetService
     private readonly ITokenService                 _tokenService;
     private readonly IEventPublisher               _events;
     private readonly PasswordResetSettings         _settings;
+    private readonly IUnitOfWork                   _unit;
+    private readonly ILoginThrottle                _throttle;
 
     public PasswordResetService(
         IUserRepository               users,
@@ -26,7 +28,9 @@ public sealed class PasswordResetService : IPasswordResetService
         IPasswordHasher               hasher,
         ITokenService                 tokenService,
         IEventPublisher               events,
-        PasswordResetSettings         settings)
+        PasswordResetSettings         settings,
+        IUnitOfWork                   unit,
+        ILoginThrottle                throttle)
     {
         _users         = users;
         _resetTokens   = resetTokens;
@@ -35,13 +39,18 @@ public sealed class PasswordResetService : IPasswordResetService
         _tokenService  = tokenService;
         _events        = events;
         _settings      = settings;
+        _unit          = unit;
+        _throttle      = throttle;
     }
 
     /// <summary>32 bytes from the cryptographic RNG, base64url encoded (no padding).</summary>
     public static string GenerateRawToken()
         => Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
-    public async Task ForgotPasswordAsync(string email, CancellationToken ct = default)
+    public Task ForgotPasswordAsync(string email, CancellationToken ct = default)
+        => _unit.RunAsync(() => ForgotPasswordCoreAsync(email, ct), ct);
+
+    private async Task ForgotPasswordCoreAsync(string email, CancellationToken ct)
     {
         var normalized = email.Trim().ToLowerInvariant();
         var user = await _users.GetByEmailAsync(normalized, ct);
@@ -72,7 +81,10 @@ public sealed class PasswordResetService : IPasswordResetService
                 user.UserId, user.Email, user.FullName, raw, token.ExpiresAt, now), ct);
     }
 
-    public async Task ResetPasswordAsync(string rawToken, string newPassword, CancellationToken ct = default)
+    public Task ResetPasswordAsync(string rawToken, string newPassword, CancellationToken ct = default)
+        => _unit.RunAsync(() => ResetPasswordCoreAsync(rawToken, newPassword, ct), ct);
+
+    private async Task ResetPasswordCoreAsync(string rawToken, string newPassword, CancellationToken ct)
     {
         var now   = DateTime.UtcNow;
         var token = await _resetTokens.GetByHashAsync(_tokenService.HashToken(rawToken), ct);
@@ -92,6 +104,7 @@ public sealed class PasswordResetService : IPasswordResetService
         await _users.UpdateAsync(user, ct);
 
         await _refreshTokens.RevokeAllActiveForUserAsync(user.UserId, ct);
+        await _throttle.ClearAsync(user.Email, ct); // the owner is back
 
         await _events.PublishAsync(
             new PasswordChangedEvent(user.UserId, user.Email, user.FullName, now), ct);

@@ -15,6 +15,7 @@ public sealed class AdminService : IAdminService
     private readonly IManagerApplicationRepository  _applications;
     private readonly IRefreshTokenRepository        _refreshTokens;
     private readonly IEventPublisher                _events;
+    private readonly IUnitOfWork                    _unit;
 
     // 409 messages (InvalidOperationException -> 409 Conflict in ExceptionHandlingMiddleware).
     public const string CannotSuspendSelf        = "You can't suspend your own account.";
@@ -31,13 +32,15 @@ public sealed class AdminService : IAdminService
         IAuditLogRepository           audit,
         IManagerApplicationRepository applications,
         IRefreshTokenRepository       refreshTokens,
-        IEventPublisher               events)
+        IEventPublisher               events,
+        IUnitOfWork                   unit)
     {
         _users         = users;
         _audit         = audit;
         _applications  = applications;
         _refreshTokens = refreshTokens;
         _events        = events;
+        _unit          = unit;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -73,8 +76,12 @@ public sealed class AdminService : IAdminService
         return MapToSummary(user, await LatestApplicationAsync(user, ct));
     }
 
-    public async Task SuspendUserAsync(
+    public Task SuspendUserAsync(
         Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default)
+        => _unit.RunAsync(() => SuspendUserCoreAsync(actorId, targetId, ipAddress, ct), ct);
+
+    private async Task SuspendUserCoreAsync(
+        Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct)
     {
         var user = await GetUserOrThrowAsync(targetId, ct);
 
@@ -103,8 +110,12 @@ public sealed class AdminService : IAdminService
             new UserSuspendedEvent(user.UserId, user.Email, user.FullName, DateTime.UtcNow), ct);
     }
 
-    public async Task ReactivateUserAsync(
+    public Task ReactivateUserAsync(
         Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default)
+        => _unit.RunAsync(() => ReactivateUserCoreAsync(actorId, targetId, ipAddress, ct), ct);
+
+    private async Task ReactivateUserCoreAsync(
+        Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct)
     {
         var user = await GetUserOrThrowAsync(targetId, ct);
 
@@ -129,8 +140,12 @@ public sealed class AdminService : IAdminService
             new UserReactivatedEvent(user.UserId, user.Email, user.FullName, DateTime.UtcNow), ct);
     }
 
-    public async Task DeleteUserAsync(
+    public Task DeleteUserAsync(
         Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct = default)
+        => _unit.RunAsync(() => DeleteUserCoreAsync(actorId, targetId, ipAddress, ct), ct);
+
+    private async Task DeleteUserCoreAsync(
+        Guid actorId, Guid targetId, string? ipAddress, CancellationToken ct)
     {
         var user = await GetUserOrThrowAsync(targetId, ct);
 
@@ -168,8 +183,12 @@ public sealed class AdminService : IAdminService
             TotalPages: Paging.TotalPages(total, pageSize));
     }
 
-    public async Task ApproveManagerAsync(
+    public Task ApproveManagerAsync(
         Guid actorId, Guid applicationId, string? ipAddress, CancellationToken ct = default)
+        => _unit.RunAsync(() => ApproveManagerCoreAsync(actorId, applicationId, ipAddress, ct), ct);
+
+    private async Task ApproveManagerCoreAsync(
+        Guid actorId, Guid applicationId, string? ipAddress, CancellationToken ct)
     {
         var application = await GetApplicationOrThrowAsync(applicationId, ct);
         var user        = await GetUserOrThrowAsync(application.UserId, ct);
@@ -197,8 +216,12 @@ public sealed class AdminService : IAdminService
                 user.UserId, user.Email, user.FullName, application.BusinessName, DateTime.UtcNow), ct);
     }
 
-    public async Task RejectManagerAsync(
+    public Task RejectManagerAsync(
         Guid actorId, Guid applicationId, string? feedback, string? ipAddress, CancellationToken ct = default)
+        => _unit.RunAsync(() => RejectManagerCoreAsync(actorId, applicationId, feedback, ipAddress, ct), ct);
+
+    private async Task RejectManagerCoreAsync(
+        Guid actorId, Guid applicationId, string? feedback, string? ipAddress, CancellationToken ct)
     {
         // Trim / empty -> null / max 500 (ArgumentException -> 400) before touching the DB.
         var normalizedFeedback = ManagerApplication.NormalizeFeedback(feedback);

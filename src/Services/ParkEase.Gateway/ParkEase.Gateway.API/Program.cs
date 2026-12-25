@@ -20,12 +20,16 @@ try
     // Gateway's own health endpoint (liveness of the gateway process itself —
     // per-cluster health of each backend is checked separately by YARP's
     // active health checks, configured in appsettings.json).
+    // Compression: the host in front (nginx or the platform) does it once for the website and the API, see
+    // docs/DEPLOYMENT.md.
     builder.Services.AddHealthChecks();
 
     // ── Build ─────────────────────────────────────────────────────────────
     var app = builder.Build();
 
     // ── Middleware pipeline (ORDER MATTERS) ──────────────────────────────
+    app.UseTrustedForwardedHeaders(); // first: everything below may look at the caller's address
+
     app.UseServiceRequestLogging();
 
     app.UseRouting();
@@ -34,6 +38,7 @@ try
     // requests are answered without a token and 429 responses still carry
     // CORS headers.
     app.UseCors("Frontend");
+    app.UseMiddleware<SessionOriginCheck>();
 
     // Authentication BEFORE rate limiting, so the rate limiter can read
     // context.User for authenticated-user partitioning.
@@ -57,3 +62,5 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+public partial class Program { }

@@ -11,6 +11,12 @@ public class RefreshToken
     public DateTime ExpiresAt { get; private set; }
     public bool     IsRevoked { get; private set; }
 
+    /// <summary>All tokens that came from one sign-in, each exchanged for the next.</summary>
+    public Guid      FamilyId  { get; private set; }
+    /// <summary>When it was exchanged for a new one. Null when it was revoked for another reason.</summary>
+    public DateTime? RotatedAt { get; private set; }
+    public uint      XMin      { get; private set; } // PostgreSQL xmin concurrency token
+
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
@@ -19,7 +25,7 @@ public class RefreshToken
 
     private RefreshToken() { }
 
-    public static RefreshToken Create(Guid userId, string tokenHash, DateTime expiresAt)
+    public static RefreshToken Create(Guid userId, string tokenHash, DateTime expiresAt, Guid? familyId = null)
     {
         if (userId == Guid.Empty)
             throw new ArgumentException("UserId is required");
@@ -37,6 +43,7 @@ public class RefreshToken
             TokenId   = Guid.NewGuid(),
             UserId    = userId,
             TokenHash = tokenHash,
+            FamilyId  = familyId ?? Guid.NewGuid(),
             ExpiresAt = expiresAt,
             IsRevoked = false,
             CreatedAt = now,
@@ -46,6 +53,13 @@ public class RefreshToken
 
     public bool IsValid() =>
         !IsRevoked && ExpiresAt > DateTime.UtcNow;
+
+    /// <summary>Exchanged for a new token of the same family.</summary>
+    public void Rotate(DateTime now)
+    {
+        Revoke();
+        RotatedAt = now;
+    }
 
     public void Revoke()
     {

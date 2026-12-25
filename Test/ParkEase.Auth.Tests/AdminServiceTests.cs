@@ -47,7 +47,7 @@ public class AdminServiceTests
         _apps.Setup(a => a.GetLatestStatusByUserIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
              .ReturnsAsync(new Dictionary<Guid, ApplicationStatus>());
 
-        _sut = new AdminService(_users.Object, _audit.Object, _apps.Object, _tokens.Object, _events);
+        _sut = new AdminService(_users.Object, _audit.Object, _apps.Object, _tokens.Object, _events, new NoTransaction());
     }
 
     // ── fixtures ─────────────────────────────────────────────────────────────

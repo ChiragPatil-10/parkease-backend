@@ -44,7 +44,7 @@ public class AuthRefreshTokenFlowTests
             hasher,
             new TokenService(Options.Create(new JwtOptions { Secret = new string('k', 48) })),
             Mock.Of<IGoogleOAuthService>(),
-            Mock.Of<IEventPublisher>());
+            Mock.Of<IEventPublisher>(), new NoTransaction(), Mock.Of<ILoginThrottle>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
     }
 
     [TearDown]
@@ -67,13 +67,45 @@ public class AuthRefreshTokenFlowTests
     }
 
     [Test]
-    public async Task Refresh_RotatesTheToken_SoTheOldOneCannotBeReused()
+    public async Task Refresh_WithAnExchangedToken_LaterOn_EndsTheWholeSession()
+    {
+        var login     = await Login();
+        var other     = await Login(); // another device
+        var refreshed = await _svc.RefreshTokenAsync(login.RefreshToken!);
+        await Age(AuthService.ReuseGrace + TimeSpan.FromSeconds(5));
+
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.RefreshTokenAsync(login.RefreshToken!));
+
+        // Nobody can tell the owner from the thief, so the newer token stops working too. Other devices go on.
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.RefreshTokenAsync(refreshed.RefreshToken!));
+        Assert.DoesNotThrowAsync(() => _svc.RefreshTokenAsync(other.RefreshToken!));
+    }
+
+    [Test]
+    public async Task Refresh_FromASecondTab_RightAfterTheFirst_Works()
     {
         var login = await Login();
         await _svc.RefreshTokenAsync(login.RefreshToken!);
 
-        Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => _svc.RefreshTokenAsync(login.RefreshToken!));
+        Assert.DoesNotThrowAsync(() => _svc.RefreshTokenAsync(login.RefreshToken!));
+    }
+
+    [Test]
+    public async Task AfterLogout_AnExchangedToken_IsUseless_EvenAtOnce()
+    {
+        var login     = await Login();
+        var refreshed = await _svc.RefreshTokenAsync(login.RefreshToken!);
+        await _svc.LogoutAsync(refreshed.RefreshToken!);
+
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() => _svc.RefreshTokenAsync(login.RefreshToken!));
+    }
+
+    /// <summary>Makes every exchange look older.</summary>
+    private async Task Age(TimeSpan by)
+    {
+        foreach (var token in await _db.RefreshTokens.Where(t => t.RotatedAt != null).ToListAsync())
+            _db.Entry(token).Property(t => t.RotatedAt).CurrentValue -= by;
+        await _db.SaveChangesAsync();
     }
 
     [Test]

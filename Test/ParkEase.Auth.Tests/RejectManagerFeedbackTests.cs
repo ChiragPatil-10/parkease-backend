@@ -54,7 +54,7 @@ public class RejectManagerFeedbackTests
         _apps.Setup(a => a.GetByIdAsync(_app.ApplicationId, It.IsAny<CancellationToken>())).ReturnsAsync(_app);
 
         _sut = new AdminService(Mock.Of<IUserRepository>(), auditRepo.Object, _apps.Object,
-            Mock.Of<IRefreshTokenRepository>(), _events);
+            Mock.Of<IRefreshTokenRepository>(), _events, new NoTransaction());
     }
 
     // ── service ──────────────────────────────────────────────────────────────

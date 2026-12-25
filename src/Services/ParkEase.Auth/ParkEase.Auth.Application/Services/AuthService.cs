@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using ParkEase.Auth.Application.DTOs;
 using ParkEase.Auth.Application.Interface;
 using ParkEase.Auth.Domain.Entities;
@@ -9,6 +10,12 @@ namespace ParkEase.Auth.Application.Services;
 
 public sealed class AuthService : IAuthService
 {
+    /// <summary>
+    /// Two tabs, or a retry after a lost answer, may send the same refresh token twice. Within this time that is
+    /// normal; later it means the token was copied.
+    /// </summary>
+    public static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(30);
+
     private readonly IUserRepository               _users;
     private readonly IRefreshTokenRepository       _tokens;
     private readonly IManagerApplicationRepository _applications;
@@ -16,6 +23,9 @@ public sealed class AuthService : IAuthService
     private readonly ITokenService                 _tokenService;
     private readonly IGoogleOAuthService           _google;
     private readonly IEventPublisher               _events;
+    private readonly IUnitOfWork                   _unit;
+    private readonly ILoginThrottle                _throttle;
+    private readonly ILogger<AuthService>          _logger;
 
     public AuthService(
         IUserRepository               users,
@@ -24,7 +34,10 @@ public sealed class AuthService : IAuthService
         IPasswordHasher               hasher,
         ITokenService                 tokenService,
         IGoogleOAuthService           google,
-        IEventPublisher               events)
+        IEventPublisher               events,
+        IUnitOfWork                   unit,
+        ILoginThrottle                throttle,
+        ILogger<AuthService>          logger)
     {
         _users        = users;
         _tokens       = tokens;
@@ -33,6 +46,9 @@ public sealed class AuthService : IAuthService
         _tokenService = tokenService;
         _google       = google;
         _events       = events;
+        _unit         = unit;
+        _throttle     = throttle;
+        _logger       = logger;
     }
 
     // ── Phase 1 ───────────────────────────────────────────────────────────
@@ -42,15 +58,39 @@ public sealed class AuthService : IAuthService
         const string invalid = "Invalid email or password.";
         var email = req.Email.Trim().ToLowerInvariant();
 
-        var user = await _users.GetByEmailAsync(email, ct)
-            ?? throw new UnauthorizedAccessException(invalid);
+        if (await _throttle.GetWaitAsync(email, ct) is { } wait)
+        {
+            LoginFailed("Throttled", null);
+            throw new TooManyLoginAttemptsException(wait);
+        }
 
-        // The password comes first: an account's state is only ever told to someone who knows the password.
-        if (user.PasswordHash is null)
-            throw new UnauthorizedAccessException("Please use your OAuth provider to sign in.");
+        var user = await _users.GetByEmailAsync(email, ct);
 
-        if (!_hasher.Verify(req.Password, user.PasswordHash))
+        // An unknown email, an account that only has Google sign-in and a wrong password all get the same answer,
+        // after the same work: nobody can find out here which emails have an account.
+        bool correct;
+        if (user?.PasswordHash is null)
+        {
+            _hasher.VerifyNothing(req.Password);
+            correct = false;
+        }
+        else
+        {
+            correct = _hasher.Verify(req.Password, user.PasswordHash);
+        }
+
+        if (!correct || user is null)
+        {
+            await _throttle.RecordFailureAsync(email, ct);
+            LoginFailed(user is null ? "UnknownEmail" : "WrongPassword", user?.UserId);
             throw new UnauthorizedAccessException(invalid);
+        }
+
+        await _throttle.ClearAsync(email, ct);
+
+        // From here on the caller knows the password, so the state of the account may be told.
+        if (!user.IsActive)
+            LoginFailed("Inactive", user.UserId);
 
         if (user.Role == UserRole.Manager && !user.IsActive)
         {
@@ -74,8 +114,11 @@ public sealed class AuthService : IAuthService
 
     // ── Split signup flows ────────────────────────────────────────────────
 
-    public async Task<AuthResponse> RegisterDriverAsync(
+    public Task<AuthResponse> RegisterDriverAsync(
         RegisterDriverRequest req, CancellationToken ct = default)
+        => _unit.RunAsync(() => RegisterDriverCoreAsync(req, ct), ct);
+
+    private async Task<AuthResponse> RegisterDriverCoreAsync(RegisterDriverRequest req, CancellationToken ct)
     {
         var email = req.Email.Trim().ToLowerInvariant();
 
@@ -97,8 +140,12 @@ public sealed class AuthService : IAuthService
         return await BuildAuthResponseAsync(user, ct);
     }
 
-    public async Task<ManagerApplicationDto> RegisterManagerAsync(
+    /// <summary>The user, the application and the event are stored together: never a user without an application.</summary>
+    public Task<ManagerApplicationDto> RegisterManagerAsync(
         RegisterManagerRequest req, CancellationToken ct = default)
+        => _unit.RunAsync(() => RegisterManagerCoreAsync(req, ct), ct);
+
+    private async Task<ManagerApplicationDto> RegisterManagerCoreAsync(RegisterManagerRequest req, CancellationToken ct)
     {
         var email = req.Email.Trim().ToLowerInvariant();
 
@@ -143,8 +190,11 @@ public sealed class AuthService : IAuthService
         return MapToUserDto(user);
     }
 
-    public async Task ChangePasswordAsync(
+    public Task ChangePasswordAsync(
         Guid userId, ChangePasswordRequest req, CancellationToken ct = default)
+        => _unit.RunAsync(() => ChangePasswordCoreAsync(userId, req, ct), ct);
+
+    private async Task ChangePasswordCoreAsync(Guid userId, ChangePasswordRequest req, CancellationToken ct)
     {
         var user = await GetUserOrThrowAsync(userId, ct);
 
@@ -165,7 +215,10 @@ public sealed class AuthService : IAuthService
             new PasswordChangedEvent(user.UserId, user.Email, user.FullName, DateTime.UtcNow), ct);
     }
 
-    public async Task DeactivateAsync(Guid userId, CancellationToken ct = default)
+    public Task DeactivateAsync(Guid userId, CancellationToken ct = default)
+        => _unit.RunAsync(() => DeactivateCoreAsync(userId, ct), ct);
+
+    private async Task DeactivateCoreAsync(Guid userId, CancellationToken ct)
     {
         var user = await GetUserOrThrowAsync(userId, ct);
         user.Deactivate();
@@ -183,7 +236,7 @@ public sealed class AuthService : IAuthService
         var stored = await _tokens.GetByTokenAsync(_tokenService.HashToken(rawToken), ct)
             ?? throw new UnauthorizedAccessException("Invalid refresh token.");
 
-        if (!stored.IsValid())
+        if (!stored.IsValid() && !await IsRepeatedExchangeAsync(stored, ct))
             throw new UnauthorizedAccessException("Refresh token has expired or been revoked.");
 
         var user = await GetUserOrThrowAsync(stored.UserId, ct);
@@ -192,19 +245,43 @@ public sealed class AuthService : IAuthService
         if (!user.IsActive)
             throw new UnauthorizedAccessException("Account is suspended. Contact support.");
 
-        stored.Revoke();
-        await _tokens.UpdateAsync(stored, ct);
-        return await BuildAuthResponseAsync(user, ct);
+        var (response, next) = CreateSession(user, stored.FamilyId);
+
+        // False: another tab exchanged the same token at this very moment. Both keep working.
+        if (stored.IsRevoked || !await _tokens.TryRotateAsync(stored, next, ct))
+            await _tokens.AddAsync(next, ct);
+
+        return response;
+    }
+
+    /// <summary>
+    /// A token that was already exchanged comes back. Right after the exchange that is harmless. Later, someone
+    /// else has a copy: the whole session is ended, for the owner and for the thief.
+    /// </summary>
+    private async Task<bool> IsRepeatedExchangeAsync(RefreshToken stored, CancellationToken ct)
+    {
+        if (stored.RotatedAt is not { } rotatedAt || stored.ExpiresAt <= DateTime.UtcNow)
+            return false;
+
+        if (!await _tokens.FamilyIsActiveAsync(stored.FamilyId, ct))
+            return false; // signed out, or already ended
+
+        if (DateTime.UtcNow - rotatedAt <= ReuseGrace)
+            return true;
+
+        AuthMetrics.RefreshTokensReused.Add(1);
+        _logger.LogWarning(
+            "[SECURITY] A used refresh token of user {UserId} came back; session {FamilyId} is ended.",
+            stored.UserId, stored.FamilyId);
+        await _tokens.RevokeFamilyAsync(stored.FamilyId, ct);
+        return false;
     }
 
     public async Task LogoutAsync(string rawToken, CancellationToken ct = default)
     {
         var stored = await _tokens.GetByTokenAsync(_tokenService.HashToken(rawToken), ct);
         if (stored is not null)
-        {
-            stored.Revoke();
-            await _tokens.UpdateAsync(stored, ct);
-        }
+            await _tokens.RevokeFamilyAsync(stored.FamilyId, ct);
     }
 
     // ── Phase 5 ───────────────────────────────────────────────────────────
@@ -242,15 +319,27 @@ public sealed class AuthService : IAuthService
 
     private async Task<AuthResponse> BuildAuthResponseAsync(User user, CancellationToken ct)
     {
+        var (response, refreshToken) = CreateSession(user, familyId: null);
+        await _tokens.AddAsync(refreshToken, ct);
+        return response;
+    }
+
+    /// <summary>New tokens for the user; the caller stores the refresh token.</summary>
+    private (AuthResponse Response, RefreshToken Token) CreateSession(User user, Guid? familyId)
+    {
         var (accessToken, expiresAt) = _tokenService.GenerateAccessToken(user);
         var rawRefresh    = _tokenService.GenerateRefreshToken();
         var refreshExpiry = DateTime.UtcNow.AddDays(_tokenService.RefreshTokenExpiryDays);
 
-        var refreshToken = RefreshToken.Create(
-            user.UserId, _tokenService.HashToken(rawRefresh), refreshExpiry);
-        await _tokens.AddAsync(refreshToken, ct);
+        return (
+            new AuthResponse(accessToken, rawRefresh, expiresAt, MapToUserDto(user)),
+            RefreshToken.Create(user.UserId, _tokenService.HashToken(rawRefresh), refreshExpiry, familyId));
+    }
 
-        return new AuthResponse(accessToken, rawRefresh, expiresAt, MapToUserDto(user));
+    private void LoginFailed(string reason, Guid? userId)
+    {
+        AuthMetrics.LoginsFailed.Add(1, new KeyValuePair<string, object?>("reason", reason));
+        _logger.LogWarning("[SECURITY] Sign-in failed: {Reason} (user {UserId})", reason, userId);
     }
 
     private static UserDto MapToUserDto(User user)

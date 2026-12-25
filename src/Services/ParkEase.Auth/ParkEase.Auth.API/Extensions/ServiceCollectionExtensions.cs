@@ -47,6 +47,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITokenService,       TokenService>();
         services.AddScoped<IGoogleOAuthService, GoogleOAuthService>();
 
+        services.AddScoped<IUnitOfWork,         UnitOfWork>();
+        services.AddScoped<ILoginThrottle,      LoginThrottle>();
+        services.AddSingleton(config.GetSection("LoginProtection").Get<LoginProtectionSettings>() ?? new LoginProtectionSettings());
+        services.AddSingleton<RefreshCookie>();
+
         // 5. Application services
         services.AddScoped<IAuthService,  AuthService>();
         services.AddScoped<IAdminService, AdminService>();
@@ -61,7 +66,8 @@ public static class ServiceCollectionExtensions
         services.AddValidatorsFromAssemblyContaining<RegisterDriverRequestValidator>();
 
         // 7. HttpClient
-        services.AddHttpClient("Google");
+        services.AddHttpClient("Google", client => client.Timeout = TimeSpan.FromSeconds(20))
+            .AddExternalServiceResilience();
 
         // 7b. MassTransit + RabbitMQ — publish-only (no consumers here; Auth has
         //     nothing to consume). Wired in specifically so IPublishEndpoint is
@@ -69,6 +75,8 @@ public static class ServiceCollectionExtensions
         services.AddMassTransit(x =>
         {
             x.ReportBrokerAsDegraded();
+
+            x.AddAuthOutbox();
 
             x.UsingRabbitMq((ctx, cfg) =>
             {

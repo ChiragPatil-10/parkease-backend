@@ -40,7 +40,7 @@ public class ProfileAndPasswordChangeTests
         }));
         _sut = new AuthService(
             new UserRepository(_db), new RefreshTokenRepository(_db), Mock.Of<IManagerApplicationRepository>(),
-            _hasher, tokens, Mock.Of<IGoogleOAuthService>(), _events.Object);
+            _hasher, tokens, Mock.Of<IGoogleOAuthService>(), _events.Object, new NoTransaction(), Mock.Of<ILoginThrottle>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
     }
 
     [TearDown] public void TearDown() => _db.Dispose();

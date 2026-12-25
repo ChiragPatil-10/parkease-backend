@@ -46,7 +46,7 @@ public class AuthServiceTests
             new PasswordHasher(),
             BuildTokenService(),
             Mock.Of<IGoogleOAuthService>(),
-            Mock.Of<IEventPublisher>());
+            Mock.Of<IEventPublisher>(), new NoTransaction(), Mock.Of<ILoginThrottle>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
 
         return (service, userRepoMock, tokenRepoMock, managerRepoMock);
     }

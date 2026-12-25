@@ -61,6 +61,7 @@ public sealed class ExceptionHandlingMiddleware
 
         var (statusCode, message) = ex switch
         {
+            TooManyLoginAttemptsException      e => (HttpStatusCode.TooManyRequests, e.Message),
             InvalidPasswordResetTokenException e => (HttpStatusCode.BadRequest, e.Message),
             InvalidOperationException   e => (HttpStatusCode.Conflict,           e.Message),
             UnauthorizedAccessException e => (HttpStatusCode.Unauthorized,        e.Message),
@@ -69,6 +70,9 @@ public sealed class ExceptionHandlingMiddleware
             _                             => (HttpStatusCode.InternalServerError,
                                              "An unexpected error occurred. Please try again later.")
         };
+
+        if (ex is TooManyLoginAttemptsException { RetryAfter: var wait })
+            ctx.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
 
         ctx.Response.ContentType = "application/json";
         ctx.Response.StatusCode  = (int)statusCode;
