@@ -21,7 +21,7 @@ namespace ParkEase.Booking.Infrastructure.Sagas;
 /// later CheckOutBookingCommand has a state to transition out of.
 ///
 /// Delivery guarantees (see BookingSagaDefinition): one message at a time, retried on failure,
-/// and everything published inside an activity is held in an in-memory outbox until the saga row
+/// and everything published inside an activity is held in the outbox until the saga row
 /// is saved. That is why activities publish through the consume context (ctx.Publish) and never
 /// through IEventPublisher (which resolves a publish endpoint that is not tied to the outbox).
 /// </summary>
@@ -124,7 +124,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
             // finished and was removed.
             e.OnMissingInstance(m => m.ExecuteAsync(async ctx =>
             {
-                using var scope = scopeFactory.CreateScope();
+                using var scope = OpenScope(ctx, scopeFactory);
                 var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
 
                 var booking = await bookingRepo.GetByIdAsync(ctx.Message.BookingId, ctx.CancellationToken);
@@ -179,7 +179,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
             e.CorrelateById(ctx => ctx.Message.BookingId);
             e.OnMissingInstance(m => m.ExecuteAsync(async ctx =>
             {
-                if (await IsMissedAsync(scopeFactory, ctx.Message.BookingId, ctx.CancellationToken))
+                if (await IsMissedAsync(ctx, scopeFactory, ctx.Message.BookingId, ctx.CancellationToken))
                     await EndAsNoShowAsync(scopeFactory, logger, releaseRetry, ctx, ctx.Message.BookingId, ctx.CancellationToken);
             }));
         });
@@ -197,7 +197,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 })
                 .ThenAsync(async ctx =>
                 {
-                    using var scope = scopeFactory.CreateScope();
+                    using var scope = OpenScope(ctx, scopeFactory);
                     var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
 
                     var reserved = false;
@@ -239,7 +239,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                     {
                         Step(logger, ctx.Saga, "SpotReserving", "SpotReserved");
 
-                        using var scope = scopeFactory.CreateScope();
+                        using var scope = OpenScope(ctx, scopeFactory);
                         var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
                         var booking = await bookingRepo.GetByIdAsync(ctx.Saga.CorrelationId, ctx.CancellationToken);
 
@@ -262,7 +262,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                     pending => pending
                         .ThenAsync(async ctx =>
                         {
-                            using var scope = scopeFactory.CreateScope();
+                            using var scope = OpenScope(ctx, scopeFactory);
                             var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
                             var booking = await bookingRepo.GetByIdAsync(ctx.Saga.CorrelationId, ctx.CancellationToken);
                             if (booking is null)
@@ -281,7 +281,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                     notPending => notPending
                         .ThenAsync(async ctx =>
                         {
-                            using var scope = scopeFactory.CreateScope();
+                            using var scope = OpenScope(ctx, scopeFactory);
                             var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
                             await TryReleaseAsync(logger, spotClient, releaseRetry, ctx.Saga, "SpotReserved for a booking that is no longer Pending", ctx.CancellationToken);
                         })
@@ -294,7 +294,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 {
                     Step(logger, ctx.Saga, "SpotReserving", "SpotReservationFailed");
 
-                    using var scope = scopeFactory.CreateScope();
+                    using var scope = OpenScope(ctx, scopeFactory);
                     var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
                     var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
 
@@ -320,7 +320,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 {
                     Step(logger, ctx.Saga, "PaymentPending", "PaymentPaid");
 
-                    using var scope = scopeFactory.CreateScope();
+                    using var scope = OpenScope(ctx, scopeFactory);
                     var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
 
                     var booking = await bookingRepo.GetByIdAsync(ctx.Saga.CorrelationId, ctx.CancellationToken);
@@ -345,7 +345,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 {
                     Step(logger, ctx.Saga, "PaymentPending", "PaymentFailed");
 
-                    using var scope = scopeFactory.CreateScope();
+                    using var scope = OpenScope(ctx, scopeFactory);
                     var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
                     var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
 
@@ -385,7 +385,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
         // stays as it is and waits for its check-out.
         During(Confirmed,
             When(MarkNoShow)
-                .IfAsync(ctx => IsMissedAsync(scopeFactory, ctx.Saga.CorrelationId, ctx.CancellationToken),
+                .IfAsync(ctx => IsMissedAsync(ctx, scopeFactory, ctx.Saga.CorrelationId, ctx.CancellationToken),
                     missed => missed
                         .ThenAsync(ctx =>
                         {
@@ -405,7 +405,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 {
                     Step(logger, ctx.Saga, "Confirmed/CheckedIn", "CheckOutBooking");
 
-                    using var scope = scopeFactory.CreateScope();
+                    using var scope = OpenScope(ctx, scopeFactory);
                     var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
                     var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
 
@@ -438,7 +438,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
                 {
                     Step(logger, ctx.Saga, "SpotReserving/PaymentPending/Confirmed/CheckedIn", "CancelBooking");
 
-                    using var scope = scopeFactory.CreateScope();
+                    using var scope = OpenScope(ctx, scopeFactory);
                     var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
                     var spotClient = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
 
@@ -453,9 +453,9 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
     }
 
     /// <summary>NoShow counts too: an earlier attempt may have stored the status and failed before it finished.</summary>
-    private static async Task<bool> IsMissedAsync(IServiceScopeFactory scopeFactory, Guid bookingId, CancellationToken ct)
+    private static async Task<bool> IsMissedAsync(ConsumeContext consume, IServiceScopeFactory scopeFactory, Guid bookingId, CancellationToken ct)
     {
-        using var scope = scopeFactory.CreateScope();
+        using var scope = OpenScope(consume, scopeFactory);
         var booking = await scope.ServiceProvider.GetRequiredService<IBookingRepository>().GetByIdAsync(bookingId, ct);
         return booking?.Status is BookingStatus.Confirmed or BookingStatus.NoShow;
     }
@@ -468,7 +468,7 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
         IServiceScopeFactory scopeFactory, ILogger logger, SpotReleaseRetryPolicy retry,
         ConsumeContext consume, Guid bookingId, CancellationToken ct)
     {
-        using var scope = scopeFactory.CreateScope();
+        using var scope = OpenScope(consume, scopeFactory);
         var bookingRepo = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
         var spotClient  = scope.ServiceProvider.GetRequiredService<ISpotServiceClient>();
 
@@ -485,6 +485,26 @@ public sealed class BookingFulfillmentStateMachine : MassTransitStateMachine<Boo
             bookingId, booking.SpotId, booking.DriverId, booking.LotId, "no-show", ct);
 
         await consume.Publish(new BookingNoShowEvent(bookingId, DateTime.UtcNow), ct);
+    }
+
+
+    /// <summary>
+    /// The scope this message is handled in, so the booking is saved in the saga's own transaction (see
+    /// BookingSagaDefinition): if the saga cannot be saved, the booking change is undone with it.
+    /// A test without such a scope gets a new one.
+    /// </summary>
+    private static ActivityScope OpenScope(ConsumeContext context, IServiceScopeFactory scopeFactory)
+    {
+        if (context.TryGetPayload(out IServiceProvider? current) && current is not null)
+            return new ActivityScope(current, null);
+
+        var own = scopeFactory.CreateScope();
+        return new ActivityScope(own.ServiceProvider, own);
+    }
+
+    private readonly record struct ActivityScope(IServiceProvider ServiceProvider, IDisposable? Owned) : IDisposable
+    {
+        public void Dispose() => Owned?.Dispose();
     }
 
     private static void Step(ILogger logger, BookingState saga, string state, string step)

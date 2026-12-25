@@ -43,9 +43,8 @@ public sealed class RabbitMqEventPublisher : IEventPublisher
             else
             {
                 _logger.LogInformation(
-                    "[RABBITMQ] Published {EventType}: {@Payload}",
-                    typeof(T).Name,
-                    domainEvent);
+                    "[RABBITMQ] Published {EventType}",
+                    typeof(T).Name);
             }
         }
         catch (Exception ex)

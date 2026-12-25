@@ -148,6 +148,20 @@ public sealed class BookingService : IBookingService
 
         try
         {
+            // Hands the booking to the saga, which drives SpotReserving → PaymentPending → Confirmed. The command
+            // is stored with the booking by AddAsync: either both exist or neither.
+            await _sagaTrigger.SendAsync(
+                new CreateBookingCommand(
+                    booking.BookingId,
+                    booking.DriverId,
+                    booking.LotId,
+                    booking.SpotId,
+                    booking.VehicleId,
+                    booking.VehicleType,
+                    booking.StartTime,
+                    booking.TotalAmount),
+                ct);
+
             await _repo.AddAsync(booking, ct);
         }
         catch (DuplicateIdempotencyKeyException)
@@ -180,20 +194,6 @@ public sealed class BookingService : IBookingService
         _logger.LogInformation(
             "Booking {BookingId} created (Pending) for driver {DriverId}, spot {SpotId}",
             booking.BookingId, driverId, req.SpotId);
-
-        // Hand off to the saga — it drives SpotReserving → PaymentPending → Confirmed
-        // (and the failure/compensation branches) from here.
-        await _sagaTrigger.SendAsync(
-            new CreateBookingCommand(
-                booking.BookingId,
-                booking.DriverId,
-                booking.LotId,
-                booking.SpotId,
-                booking.VehicleId,
-                booking.VehicleType,
-                booking.StartTime,
-                booking.TotalAmount),
-            ct);
 
         return (ToResponse(booking), false);
     }

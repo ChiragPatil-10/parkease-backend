@@ -361,13 +361,13 @@ public class PasswordResetTests
     }
 
     [Test]
-    public async Task Publisher_StillLogsThePayloadOfOrdinaryEvents()
+    public async Task Publisher_NeverLogsPersonalData()
     {
         var evt = new PasswordChangedEvent(Guid.NewGuid(), "alice@example.test", "Alice", DateTime.UtcNow);
         var logger = new CapturingLogger();
 
         await new RabbitMqEventPublisher(Mock.Of<IPublishEndpoint>(), logger).PublishAsync(evt);
 
-        Assert.That(logger.Entries.Single(), Does.Contain("alice@example.test"));
+        Assert.That(logger.Entries.Single(), Does.Contain(nameof(PasswordChangedEvent)).And.Not.Contains("alice@example.test"));
     }
 }

@@ -21,6 +21,12 @@ namespace ParkEase.Correctness.Tests;
 [TestFixture]
 public class BookingSagaRaceTests
 {
+    private sealed class WithoutDatabase : BookingSagaDefinition
+    {
+        protected override void UseOutbox(IReceiveEndpointConfigurator endpoint, IRegistrationContext context)
+            => endpoint.UseInMemoryOutbox(context);
+    }
+
     private static readonly Guid DriverId = Guid.NewGuid();
     private static readonly Guid LotId    = Guid.NewGuid();
     private static readonly Guid SpotId   = Guid.NewGuid();
@@ -55,7 +61,7 @@ public class BookingSagaRaceTests
             .AddScoped(_ => Mock.Of<ILotServiceClient>())
             .AddScoped(_ => repo.Object)
             .AddMassTransitTestHarness(x =>
-                x.AddSagaStateMachine<BookingFulfillmentStateMachine, BookingState, BookingSagaDefinition>()
+                x.AddSagaStateMachine<BookingFulfillmentStateMachine, BookingState, WithoutDatabase>()
                  .InMemoryRepository())
             .BuildServiceProvider(true);
 

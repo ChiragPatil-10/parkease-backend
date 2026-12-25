@@ -40,9 +40,7 @@ public static class ServiceCollectionExtensions
                 npgsql => npgsql.MigrationsAssembly(
                     typeof(BookingDbContext).Assembly.FullName)));
 
-        // ── 2. Redis — needed for both the saga's message-level idempotency
-        //      filter (§5) and BookingService's HTTP-layer idempotency check (§6).
-        //      Same setup as Spot Service.
+        // ── 2. Redis — for BookingService's HTTP-layer idempotency check (§6).
         services.AddStackExchangeRedisCache(opts =>
         {
             opts.Configuration = config.GetConnectionString("Redis") ?? "localhost:6379";
@@ -119,14 +117,11 @@ public static class ServiceCollectionExtensions
                     r.UsePostgres();
                 });
 
+            x.AddBookingOutbox();
+
             x.UsingRabbitMq((ctx, cfg) =>
             {
                 cfg.UseServiceHost(config);
-
-                // Redis-backed idempotency filter applied globally to every consumer's
-                // receive pipeline — protects the saga against RabbitMQ's at-least-once
-                // redelivery.
-                cfg.UseConsumeFilter(typeof(IdempotencyFilter<>), ctx);
 
                 cfg.ConfigureEndpoints(ctx);
             });

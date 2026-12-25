@@ -1,3 +1,4 @@
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using ParkEase.Booking.Domain.Entities;
 using ParkEase.Booking.Infrastructure.Sagas;
@@ -17,5 +18,8 @@ public sealed class BookingDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BookingDbContext).Assembly);
+
+        // Messages waiting to be sent, stored in the same transaction as the booking (see BookingOutbox).
+        modelBuilder.AddTransactionalOutboxEntities();
     }
 }
