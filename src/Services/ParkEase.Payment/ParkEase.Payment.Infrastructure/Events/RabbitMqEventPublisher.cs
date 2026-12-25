@@ -30,6 +30,6 @@ public sealed class RabbitMqEventPublisher : IEventPublisher
         // A failure must reach the caller: nothing has been saved yet, so the whole step can be tried again.
         await _publishEndpoint.Publish(message, ct);
 
-        _logger.LogInformation("[RABBITMQ] Stored {EventType} for sending: {@Payload}", typeof(T).Name, message);
+        _logger.LogInformation("[RABBITMQ] Stored {EventType} for sending", typeof(T).Name, message);
     }
 }

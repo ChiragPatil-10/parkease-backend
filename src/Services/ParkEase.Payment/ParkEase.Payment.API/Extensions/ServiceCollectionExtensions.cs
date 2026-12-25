@@ -40,8 +40,8 @@ public static class ServiceCollectionExtensions
         {
             client.BaseAddress = new Uri(
                 config["Razorpay:BaseUrl"] ?? "https://api.razorpay.com/");
-            client.Timeout = TimeSpan.FromSeconds(15);
-        });
+            client.Timeout = TimeSpan.FromSeconds(20); // the resilience handler gives up first
+        }).AddExternalServiceResilience();
 
         // ── 5. Application services ──────────────────────────────────────────────
         services.AddSingleton(new RazorpayOptions
@@ -85,8 +85,7 @@ public static class ServiceCollectionExtensions
 
                 // A few quick retries (e.g. when a concurrent verify just changed the payment row);
                 // bounded on purpose — after this the message goes to the _error queue.
-                cfg.UseMessageRetry(r => r.Intervals(
-                    TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10)));
+                cfg.UseMessageRetry(r => r.Intervals(PaymentRetry.Intervals));
 
                 cfg.ConfigureEndpoints(ctx);
             });

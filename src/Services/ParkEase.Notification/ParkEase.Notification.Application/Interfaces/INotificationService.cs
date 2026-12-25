@@ -4,9 +4,9 @@ public interface INotificationService
 {
     /// <summary>
     /// Resolves the recipient's email via IAuthServiceClient by user id, renders the
-    /// template for eventType, sends it, and logs the outcome. Never throws — all
-    /// failures (lookup, render, send) are caught, logged as a Failed NotificationLog
-    /// row, and swallowed so the calling MassTransit consumer completes successfully.
+    /// template for eventType, sends it, and logs the outcome. A temporary failure (Auth or the
+    /// mail server is away) is thrown while the message can still be delivered again; the last
+    /// failure, or one that no retry can fix, becomes a Failed NotificationLog row and is not thrown.
     /// </summary>
     Task SendByUserIdAsync(
         Guid recipientUserId,

@@ -120,6 +120,49 @@ public class NotificationServiceTests
         Assert.That(row.Message, Does.Not.Contain("SMTP"));
     }
 
+    private NotificationService WithAnotherDeliveryToCome() => new(
+        _auth, _templates, _sender, _repo, NullLogger<NotificationService>.Instance,
+        new DeliveryAttempt { CanBeRetried = true });
+
+    [Test]
+    public void ATemporaryFailure_GoesBackToTheQueue_WithoutAFailedRow()
+    {
+        _sender.Throw = new TimeoutException("mail server away");
+
+        Assert.ThrowsAsync<TimeoutException>(() => WithAnotherDeliveryToCome()
+            .SendByUserIdAsync(Guid.NewGuid(), "BookingConfirmed", BookingId, ConfirmedData()));
+        Assert.That(_repo.Rows, Is.Empty);
+    }
+
+    [Test]
+    public void AuthAway_GoesBackToTheQueue()
+    {
+        _auth.Throw = new HttpRequestException("auth down");
+
+        Assert.ThrowsAsync<HttpRequestException>(() => WithAnotherDeliveryToCome()
+            .SendByUserIdAsync(Guid.NewGuid(), "BookingConfirmed", BookingId, ConfirmedData()));
+    }
+
+    [Test]
+    public async Task ARefusedEmail_IsStoredAsFailedAtOnce()
+    {
+        _sender.Throw = new EmailRejectedException("no such mailbox");
+
+        await WithAnotherDeliveryToCome().SendByUserIdAsync(Guid.NewGuid(), "BookingConfirmed", BookingId, ConfirmedData());
+
+        Assert.That(_repo.Rows.Single().Status, Is.EqualTo(NotificationStatus.Failed));
+    }
+
+    [Test]
+    public void ASentEmail_IsNeverSentAgain_WhenOnlyTheLogRowFails()
+    {
+        _repo.Throw = new TimeoutException("database away");
+
+        Assert.DoesNotThrowAsync(() => WithAnotherDeliveryToCome()
+            .SendByUserIdAsync(Guid.NewGuid(), "BookingConfirmed", BookingId, ConfirmedData()));
+        Assert.That(_sender.Sent, Is.EqualTo(1));
+    }
+
     [Test]
     public async Task Failed_RenderFailure_StoresTitleMessageAndBookingId()
     {

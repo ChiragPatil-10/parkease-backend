@@ -15,6 +15,7 @@ using ParkEase.Notification.Infrastructure.GrpcClients;
 using ParkEase.Auth.Grpc;
 using Grpc.Net.ClientFactory; // AddGrpcClient / AddInterceptor extension methods
 using ParkEase.Notification.Infrastructure.Templates;
+using ParkEase.Notification.Infrastructure.Filters;
 using ParkEase.ServiceDefaults;
 
 namespace ParkEase.Notification.API.Extensions;
@@ -59,6 +60,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailTemplateService, EmailTemplateService>();
 
         // ── 6. Application service ───────────────────────────────────────────────
+        services.AddScoped<DeliveryAttempt>();
         services.AddScoped<INotificationService, NotificationService>();
 
         // ── 7. MassTransit + RabbitMQ + consumers ─────────────────────────────────
@@ -98,14 +100,9 @@ public static class ServiceCollectionExtensions
                 // Redis-backed idempotency filter, applied globally.
                 cfg.UseConsumeFilter(typeof(IdempotencyFilter<>), ctx);
 
-                // Retry with backoff on transient failures (e.g. SMTP hiccups) —
-                // per spec §4. NotificationService already swallows send failures
-                // into a Failed log row, so this mainly protects against transient
-                // infra failures (DB/Redis/Auth-lookup blips) before that point.
-                cfg.UseMessageRetry(r => r.Intervals(
-                    TimeSpan.FromSeconds(5),
-                    TimeSpan.FromSeconds(15),
-                    TimeSpan.FromSeconds(30)));
+                // A mail server or Auth that is away for a few minutes: see NotificationService.
+                cfg.UseMessageRetry(r => r.Intervals(DeliveryAttemptFilter<object>.Intervals));
+                cfg.UseConsumeFilter(typeof(DeliveryAttemptFilter<>), ctx);
 
                 cfg.ConfigureEndpoints(ctx);
             });

@@ -18,19 +18,22 @@ public sealed class NotificationService : INotificationService
     private readonly IEmailSender              _emailSender;
     private readonly INotificationRepository   _repo;
     private readonly ILogger<NotificationService> _logger;
+    private readonly DeliveryAttempt           _attempt;
 
     public NotificationService(
         IAuthServiceClient authClient,
         IEmailTemplateService templates,
         IEmailSender emailSender,
         INotificationRepository repo,
-        ILogger<NotificationService> logger)
+        ILogger<NotificationService> logger,
+        DeliveryAttempt? attempt = null)
     {
         _authClient  = authClient;
         _templates   = templates;
         _emailSender = emailSender;
         _repo        = repo;
         _logger      = logger;
+        _attempt     = attempt ?? new DeliveryAttempt();
     }
 
     public async Task SendByUserIdAsync(
@@ -47,7 +50,7 @@ public sealed class NotificationService : INotificationService
         {
             contact = await _authClient.GetUserContactAsync(recipientUserId, ct);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_attempt.CanBeRetried)
         {
             _logger.LogError(ex,
                 "[NOTIFICATION] Failed to resolve contact info for user {UserId} ({EventType}) — cannot send.",
@@ -105,21 +108,29 @@ public sealed class NotificationService : INotificationService
         {
             await _emailSender.SendAsync(recipientEmail, subject, htmlBody, ct);
 
+        }
+        // A temporary problem goes back to the queue; the last attempt and a refused email are written down as Failed.
+        catch (Exception ex) when (ex is EmailRejectedException || !_attempt.CanBeRetried)
+        {
+            _logger.LogWarning(ex,
+                "[NOTIFICATION] Gave up on '{EventType}' (related entity {RelatedEntityId})", eventType, relatedEntityId);
+            await LogFailureAsync(recipientEmail, eventType, relatedEntityId, ex.Message, ct, meta);
+            return;
+        }
+
+        _logger.LogInformation(
+            "[NOTIFICATION] Sent '{EventType}' (related entity {RelatedEntityId})", eventType, relatedEntityId);
+
+        try
+        {
             await _repo.AddAsync(
                 NotificationLog.CreateSent(
                     recipientEmail, eventType, subject, relatedEntityId, meta.Title, meta.Message, meta.BookingId), ct);
-
-            _logger.LogInformation(
-                "[NOTIFICATION] Sent '{EventType}' to {Email} (related entity {RelatedEntityId})",
-                eventType, recipientEmail, relatedEntityId);
         }
         catch (Exception ex)
         {
-            // Never let a failed send crash the consumer — same philosophy as
-            // RabbitMqEventPublisher across the other services (§4).
-            _logger.LogWarning(ex,
-                "[NOTIFICATION] Failed to send '{EventType}' to {Email}", eventType, recipientEmail);
-            await LogFailureAsync(recipientEmail, eventType, relatedEntityId, ex.Message, ct, meta);
+            // The email is out. Failing here would deliver the message again and send it twice.
+            _logger.LogError(ex, "[NOTIFICATION] Sent '{EventType}' but could not store it", eventType);
         }
     }
 
@@ -154,6 +165,7 @@ public sealed class NotificationService : INotificationService
         string recipientEmail, string eventType, Guid relatedEntityId, string error, CancellationToken ct,
         SummaryMeta meta = default)
     {
+        NotificationMetrics.Failed.Add(1, new KeyValuePair<string, object?>("event", eventType));
         try
         {
             await _repo.AddAsync(
