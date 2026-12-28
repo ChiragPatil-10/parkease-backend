@@ -8,8 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Brings Microsoft.IdentityModel.*. Do not add one of those alone: in different versions no token can be read. -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.34" />
-    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.14.0" />
     <PackageReference Include="Yarp.ReverseProxy" Version="2.2.0" />
   </ItemGroup>
 

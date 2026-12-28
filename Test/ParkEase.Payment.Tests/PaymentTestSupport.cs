@@ -85,6 +85,22 @@ internal sealed class FakeGateway : IPaymentGatewayClient
         Refunds.Add((razorpayPaymentId, amountInPaise));
         return RefundFailure is null ? Task.FromResult("rfnd_test") : Task.FromException<string>(RefundFailure);
     }
+
+    /// <summary>The answer to each look for a refund: an id, null (none) or an exception. Empty means none.</summary>
+    public Queue<object?> FoundRefunds { get; } = new();
+    public Action?        OnLookup     { get; set; }
+    public int            LookupCalls  { get; private set; }
+
+    public Task<string?> FindRefundAsync(string razorpayPaymentId, long amountInPaise, CancellationToken ct = default)
+    {
+        LookupCalls++;
+        OnLookup?.Invoke();
+        return (FoundRefunds.Count > 0 ? FoundRefunds.Dequeue() : null) switch
+        {
+            Exception ex => Task.FromException<string?>(ex),
+            var id       => Task.FromResult((string?)id)
+        };
+    }
 }
 
 internal sealed class FakeManagers : IBookingManagerLookup

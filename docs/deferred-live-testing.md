@@ -1,84 +1,84 @@
 # Deferred live testing
 
-75 tests for the backend and the frontend. LT-41 to LT-55 cover the decisions PD-01 to PD-16. LT-56 and later cover the technical audit. **None has been run.** Start only when you decide to.
+75 tests for the backend and the frontend. LT-41 to LT-55 cover the decisions PD-01 to PD-16. LT-56 and later cover the technical audit. **Run on 27 and 28 December 2026:** 66 passed, 2 partly, 6 failed, 1 not run. Details: [live test report](LIVE_TEST_REPORT_2026-12-27.md).
 
 | Test | Bug | Module | Result |
 |---|---|---|---|
-| LT-01 | BE-001 | Booking, Spot | Not run |
-| LT-02 | BE-002 | ParkingLot | Not run |
-| LT-03 | BE-003 | Spot | Not run |
-| LT-04 | BE-004 | ParkingLot, Booking | Not run |
-| LT-05 | BE-005 | Booking | Not run |
-| LT-06 | BE-006 | Gateway | Not run |
-| LT-07 | BE-007 | Auth | Not run |
-| LT-08 | BE-008 | Booking | Not run |
-| LT-09 | BE-009 | Booking | Not run |
-| LT-10 | BE-010 | ParkingLot | Not run |
-| LT-11 | BE-012 | Booking, Spot | Not run |
-| LT-12 | BE-013 | Spot, Vehicle, Auth | Not run |
-| LT-13 | BE-015 | Auth | Not run |
-| LT-14 | BE-017 | Auth | Not run |
-| LT-15 | BE-018 | Auth | Not run |
-| LT-16 | BE-020 | Booking, Spot, Vehicle, ParkingLot, Notification | Not run |
-| LT-17 | BE-021 | Vehicle | Not run |
-| LT-18 | BE-023 | ParkingLot | Not run |
-| LT-19 | BE-025 | Booking | Not run |
+| LT-01 | BE-001 | Booking, Spot | Passed |
+| LT-02 | BE-002 | ParkingLot | Passed |
+| LT-03 | BE-003 | Spot | Passed |
+| LT-04 | BE-004 | ParkingLot, Booking | Passed |
+| LT-05 | BE-005 | Booking | Passed |
+| LT-06 | BE-006 | Gateway | Failed |
+| LT-07 | BE-007 | Auth | Passed |
+| LT-08 | BE-008 | Booking | Passed |
+| LT-09 | BE-009 | Booking | Passed |
+| LT-10 | BE-010 | ParkingLot | Passed |
+| LT-11 | BE-012 | Booking, Spot | Passed |
+| LT-12 | BE-013 | Spot, Vehicle, Auth | Passed |
+| LT-13 | BE-015 | Auth | Passed |
+| LT-14 | BE-017 | Auth | Passed |
+| LT-15 | BE-018 | Auth | Passed |
+| LT-16 | BE-020 | Booking, Spot, Vehicle, ParkingLot, Notification | Passed |
+| LT-17 | BE-021 | Vehicle | Passed |
+| LT-18 | BE-023 | ParkingLot | Passed |
+| LT-19 | BE-025 | Booking | Passed |
 | LT-20 | BE-031 | Auth | Not run |
-| LT-21 | BE-032 | Auth | Not run |
-| LT-22 | BE-033 | Spot | Not run |
-| LT-23 | BE-034 | Repository | Not run |
-| LT-24 | FE-001 | Find lots (driver) | Not run |
-| LT-25 | FE-002 | My Lots (manager) | Not run |
-| LT-26 | FE-003 | Lot detail (driver) | Not run |
-| LT-27 | FE-004 | Bulk create spots (manager) | Not run |
-| LT-28 | FE-005 | Spots (manager) | Not run |
-| LT-29 | FE-006 | Booking detail (driver) | Not run |
-| LT-30 | FE-007 | Lot detail, Spots | Not run |
-| LT-31 | FE-008 | Create and edit lot (manager) | Not run |
-| LT-32 | FE-009 | All pages | Not run |
-| LT-33 | FE-010 | Spots (manager) | Not run |
-| LT-34 | FE-011 | Spots (manager) | Not run |
-| LT-35 | FE-012 | Find lots (driver) | Not run |
-| LT-36 | FE-013 | Approval queue (admin) | Not run |
-| LT-37 | FE-014 | Booking review (driver) | Not run |
-| LT-38 | FE-015 | 13 pages and dialogs with error boxes, Find lots | Not run |
-| LT-39 | FE-016 | Register driver, Register manager | Not run |
-| LT-40 | FE-017 | Find lots, Lot detail | Not run |
-| LT-41 | BE-011 (PD-01) | Spot, Lot form | Not run |
-| LT-42 | BE-014 (PD-02) | My Vehicles | Not run |
-| LT-43 | BE-016 (PD-03) | Booking review | Not run |
-| LT-44 | BE-024 (PD-04) | Create lot | Not run |
-| LT-45 | BE-004 (PD-05) | ParkingLot, Booking | Not run |
-| LT-46 | BE-019 (PD-06) | My Lots, Find lots | Not run |
-| LT-47 | BE-026 (PD-07) | Payment | Not run |
-| LT-48 | BE-028 (PD-08) | Auth | Not run |
-| LT-49 | BE-029 (PD-09) | Booking detail, Booking, Spot | Not run |
-| LT-50 | BE-005 (PD-10) | Booking review | Not run |
-| LT-51 | BE-030 (PD-11) | Payment, Booking | Not run |
-| LT-52 | BE-022 (PD-12) | Create lot | Not run |
-| LT-53 | FE-018 (PD-14) | Edit lot (manager) | Not run |
-| LT-54 | FE-019 (PD-15) | Booking review, Razorpay | Not run |
-| LT-55 | FE-020 (PD-16) | Find lots (driver) | Not run |
-| LT-56 | Audit 19 | Sign-in session | Not run |
-| LT-57 | Audit 19 | Sign-in session, two tabs | Not run |
-| LT-58 | Audit 19 | Changed, reset or suspended account | Not run |
-| LT-59 | Audit 18 | Login protection | Not run |
-| LT-60 | Audit 18 | Limits behind a proxy | Not run |
-| LT-61 | Audit 5 | My bookings | Not run |
-| LT-62 | Audit 5 | Bulk spots | Not run |
-| LT-63 | Audit 6 | Admin lists | Not run |
-| LT-64 | Audit 7 and 19 | nginx, compression and content policy | Not run |
-| LT-65 | Audit 8 and 10 | Loading placeholders | Not run |
-| LT-66 | Audit 11 and 12 | Phone layout and empty states | Not run |
-| LT-67 | Audit 13 | Scroll position and motion | Not run |
-| LT-68 | Audit 16 | Lots that are not approved | Not run |
-| LT-69 | Audit 20 and 31 | Containers | Not run |
-| LT-70 | Audit 21 | Outbox | Not run |
-| LT-71 | Audit 21 and 24 | Email and payment retries | Not run |
-| LT-72 | Audit 23 and 29 | Health and timeouts | Not run |
-| LT-73 | Audit 25 | Cancel and refund | Not run |
-| LT-74 | Audit 26 | Backup and restore | Not run |
-| LT-75 | Audit 27, 28 and 32 | Logs, traces and alerts | Not run |
+| LT-21 | BE-032 | Auth | Passed |
+| LT-22 | BE-033 | Spot | Passed |
+| LT-23 | BE-034 | Repository | Partly |
+| LT-24 | FE-001 | Find lots (driver) | Passed |
+| LT-25 | FE-002 | My Lots (manager) | Passed |
+| LT-26 | FE-003 | Lot detail (driver) | Passed |
+| LT-27 | FE-004 | Bulk create spots (manager) | Passed |
+| LT-28 | FE-005 | Spots (manager) | Passed |
+| LT-29 | FE-006 | Booking detail (driver) | Passed |
+| LT-30 | FE-007 | Lot detail, Spots | Passed |
+| LT-31 | FE-008 | Create and edit lot (manager) | Passed |
+| LT-32 | FE-009 | All pages | Passed |
+| LT-33 | FE-010 | Spots (manager) | Passed |
+| LT-34 | FE-011 | Spots (manager) | Passed |
+| LT-35 | FE-012 | Find lots (driver) | Passed |
+| LT-36 | FE-013 | Approval queue (admin) | Passed |
+| LT-37 | FE-014 | Booking review (driver) | Passed |
+| LT-38 | FE-015 | 13 pages and dialogs with error boxes, Find lots | Passed |
+| LT-39 | FE-016 | Register driver, Register manager | Passed |
+| LT-40 | FE-017 | Find lots, Lot detail | Passed |
+| LT-41 | BE-011 (PD-01) | Spot, Lot form | Passed |
+| LT-42 | BE-014 (PD-02) | My Vehicles | Passed |
+| LT-43 | BE-016 (PD-03) | Booking review | Passed |
+| LT-44 | BE-024 (PD-04) | Create lot | Passed |
+| LT-45 | BE-004 (PD-05) | ParkingLot, Booking | Passed |
+| LT-46 | BE-019 (PD-06) | My Lots, Find lots | Passed |
+| LT-47 | BE-026 (PD-07) | Payment | Passed |
+| LT-48 | BE-028 (PD-08) | Auth | Passed |
+| LT-49 | BE-029 (PD-09) | Booking detail, Booking, Spot | Passed |
+| LT-50 | BE-005 (PD-10) | Booking review | Passed |
+| LT-51 | BE-030 (PD-11) | Payment, Booking | Passed |
+| LT-52 | BE-022 (PD-12) | Create lot | Passed |
+| LT-53 | FE-018 (PD-14) | Edit lot (manager) | Failed |
+| LT-54 | FE-019 (PD-15) | Booking review, Razorpay | Passed |
+| LT-55 | FE-020 (PD-16) | Find lots (driver) | Partly |
+| LT-56 | Audit 19 | Sign-in session | Passed |
+| LT-57 | Audit 19 | Sign-in session, two tabs | Passed |
+| LT-58 | Audit 19 | Changed, reset or suspended account | Passed |
+| LT-59 | Audit 18 | Login protection | Passed |
+| LT-60 | Audit 18 | Limits behind a proxy | Passed |
+| LT-61 | Audit 5 | My bookings | Passed |
+| LT-62 | Audit 5 | Bulk spots | Passed |
+| LT-63 | Audit 6 | Admin lists | Passed |
+| LT-64 | Audit 7 and 19 | nginx, compression and content policy | Passed |
+| LT-65 | Audit 8 and 10 | Loading placeholders | Failed |
+| LT-66 | Audit 11 and 12 | Phone layout and empty states | Passed |
+| LT-67 | Audit 13 | Scroll position and motion | Passed |
+| LT-68 | Audit 16 | Lots that are not approved | Passed |
+| LT-69 | Audit 20 and 31 | Containers | Failed |
+| LT-70 | Audit 21 | Outbox | Passed |
+| LT-71 | Audit 21 and 24 | Email and payment retries | Passed |
+| LT-72 | Audit 23 and 29 | Health and timeouts | Failed |
+| LT-73 | Audit 25 | Cancel and refund | Failed |
+| LT-74 | Audit 26 | Backup and restore | Passed |
+| LT-75 | Audit 27, 28 and 32 | Logs, traces and alerts | Passed |
 
 ## LT-01: BE-001
 
@@ -90,7 +90,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Driver A holds a confirmed booking on a spot. Driver B has a booking on the same spot that is cancelled or already finished. Driver B calls check-in, then driver A checks in.
 - **Expected result:** B gets 409, the spot does not change, A checks in.
-- **Actual result:** Not run
+- **Actual result:** Passed. B got 409, A checked in.
 
 ## LT-02: BE-002
 
@@ -102,7 +102,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Start ParkingLot on an empty database and create a lot.
 - **Expected result:** 201.
-- **Actual result:** Not run
+- **Actual result:** Passed. Fresh database, lot created with 201.
 
 ## LT-03: BE-003
 
@@ -114,7 +114,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Manager B adds one spot, then a bulk list, to manager A's lot.
 - **Expected result:** 401 both times, no spot created.
-- **Actual result:** Not run
+- **Actual result:** Passed. Refused both times, with 403 instead of the 401 written above.
 
 ## LT-04: BE-004
 
@@ -126,7 +126,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Delete a lot, then book one of its spots through the API.
 - **Expected result:** 404, no booking.
-- **Actual result:** Not run
+- **Actual result:** Passed. Booking in the deleted lot was refused.
 
 ## LT-05: BE-005
 
@@ -138,7 +138,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Book a spot in a closed lot, then in an unapproved lot.
 - **Expected result:** 409 both times.
-- **Actual result:** Not run
+- **Actual result:** Passed. Closed and unapproved lot both gave 409.
 
 ## LT-06: BE-006
 
@@ -150,7 +150,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Two signed-in users on the same network. User A sends requests until 429, then user B sends one.
 - **Expected result:** User B is served.
-- **Actual result:** Not run
+- **Actual result:** Failed. User B got 429 too. See F2. Fixed on 28 December 2026 and checked in containers.
 
 ## LT-07: BE-007
 
@@ -162,7 +162,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Log in, suspend the user as admin, then refresh the token.
 - **Expected result:** 401.
-- **Actual result:** Not run
+- **Actual result:** Passed. 401.
 
 ## LT-08: BE-008
 
@@ -174,7 +174,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Driver 1 books with a key. Driver 2 sends the same key.
 - **Expected result:** 409 with no details of driver 1's booking.
-- **Actual result:** Not run
+- **Actual result:** Passed. 409 without details.
 
 ## LT-09: BE-009
 
@@ -186,7 +186,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Send five identical booking requests with one key at the same time.
 - **Expected result:** One booking. No 500.
-- **Actual result:** Not run
+- **Actual result:** Passed. One booking, no 500.
 
 ## LT-10: BE-010
 
@@ -198,7 +198,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Save a lot repeatedly while bookings are made and cancelled on it. Compare the counter with the free spots.
 - **Expected result:** They match.
-- **Actual result:** Not run
+- **Actual result:** Passed. Counter and free spots match after 12 saves and 2 bookings at once.
 
 ## LT-11: BE-012
 
@@ -210,7 +210,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Check in twice on the same booking.
 - **Expected result:** Second call gives 409.
-- **Actual result:** Not run
+- **Actual result:** Passed. 409.
 
 ## LT-12: BE-013
 
@@ -222,7 +222,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Send the same new spot, plate or email twice at the same moment.
 - **Expected result:** One 201 and one 409.
-- **Actual result:** Not run
+- **Actual result:** Passed. One 201 and one 409 for spot, plate and email.
 
 ## LT-13: BE-015
 
@@ -234,7 +234,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Log in to a pending manager account with a wrong password, then with the right one.
 - **Expected result:** Plain 401 first, then the pending message.
-- **Actual result:** Not run
+- **Actual result:** Passed. Plain 401 first, then the pending message.
 
 ## LT-14: BE-017
 
@@ -246,7 +246,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Send a made-up code to the Google sign-in endpoint.
 - **Expected result:** 401.
-- **Actual result:** Not run
+- **Actual result:** Passed. 401.
 
 ## LT-15: BE-018
 
@@ -258,7 +258,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Save a profile picture URL that starts with `javascript:`.
 - **Expected result:** 422.
-- **Actual result:** Not run
+- **Actual result:** Passed. 422.
 
 ## LT-16: BE-020
 
@@ -270,7 +270,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Trigger one email and open pages that list lots and bookings.
 - **Expected result:** Email arrives, data is unchanged.
-- **Actual result:** Not run
+- **Actual result:** Passed. Emails arrive, lists are correct.
 
 ## LT-17: BE-021
 
@@ -282,7 +282,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Add a vehicle with `"FourWheeler"`, then one with `1`.
 - **Expected result:** 201 both times.
-- **Actual result:** Not run
+- **Actual result:** Passed. 201 with text and with a number.
 
 ## LT-18: BE-023
 
@@ -294,7 +294,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Search nearby with latitude 200, then with no latitude.
 - **Expected result:** 422 both times.
-- **Actual result:** Not run
+- **Actual result:** Passed. 422 both times.
 
 ## LT-19: BE-025
 
@@ -306,7 +306,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Cancel a booking with no request body.
 - **Expected result:** The booking is cancelled.
-- **Actual result:** Not run
+- **Actual result:** Passed. Booking cancelled.
 
 ## LT-20: BE-031
 
@@ -318,7 +318,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Sign in with a Google account whose email is not verified.
 - **Expected result:** 401.
-- **Actual result:** Not run
+- **Actual result:** Not run. Needs a Google account with an unverified email.
 
 ## LT-21: BE-032
 
@@ -330,7 +330,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Approve a manager application, then log in as that manager.
 - **Expected result:** Login works, the application shows Approved.
-- **Actual result:** Not run
+- **Actual result:** Passed. Login works after the approval.
 
 ## LT-22: BE-033
 
@@ -342,7 +342,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Change a spot's price and look at the audit table.
 - **Expected result:** An `UPDATE_SPOT` row with old and new values.
-- **Actual result:** Not run
+- **Actual result:** Passed. UPDATE_SPOT row found.
 
 ## LT-23: BE-034
 
@@ -354,7 +354,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open the backend folder in VS Code.
 - **Expected result:** `ParkEase.sln` loads.
-- **Actual result:** Not run
+- **Actual result:** Partly. The setting names ParkEase.sln and dotnet can list its projects. VS Code itself was not opened.
 
 ## LT-24: FE-001
 
@@ -366,7 +366,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open Find lots at 375 px without location access and search a city.
 - **Expected result:** One card per row, banner text is readable.
-- **Actual result:** Not run
+- **Actual result:** Passed. 360 px, no location allowed: one card per row.
 
 ## LT-25: FE-002
 
@@ -378,7 +378,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open My Lots at 375 px with an approved lot.
 - **Expected result:** Buttons stay inside the card.
-- **Actual result:** Not run
+- **Actual result:** Passed. Checked at 360 px.
 
 ## LT-26: FE-003
 
@@ -390,7 +390,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** As a driver with two cars, open a lot at 375 px.
 - **Expected result:** The dropdown stays inside the card.
-- **Actual result:** Not run
+- **Actual result:** Passed. 360 px: dropdown stays inside the card.
 
 ## LT-27: FE-004
 
@@ -402,7 +402,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open bulk create, enter a number and price, and create without touching the dropdowns.
 - **Expected result:** The page shows Four Wheeler and the saved spot is Four Wheeler.
-- **Actual result:** Not run
+- **Actual result:** Passed. Saved type is the one the page showed.
 
 ## LT-28: FE-005
 
@@ -414,7 +414,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** With two lots, bulk create spots in the second one. Repeat with Cancel.
 - **Expected result:** The second lot opens.
-- **Actual result:** Not run
+- **Actual result:** Passed. After Create and after Cancel the edited lot opens.
 
 ## LT-29: FE-006
 
@@ -426,7 +426,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Leave a Pending booking open until its payment time ends.
 - **Expected result:** It changes to Cancelled without a reload.
-- **Actual result:** Not run
+- **Actual result:** Passed. Changed to Cancelled without a reload.
 
 ## LT-30: FE-007
 
@@ -438,7 +438,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Look at available, reserved and occupied tiles in both grids.
 - **Expected result:** All numbers are easy to read.
-- **Actual result:** Not run
+- **Actual result:** Passed. Available, reserved and occupied tiles, driver and manager grid: 4.5 or more.
 
 ## LT-31: FE-008
 
@@ -450,7 +450,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open Create lot.
 - **Expected result:** No design label at the top.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-32: FE-009
 
@@ -462,7 +462,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Look at the browser tab.
 - **Expected result:** ParkEase.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-33: FE-010
 
@@ -474,7 +474,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** On a slow connection, switch quickly between two lots.
 - **Expected result:** The grid always belongs to the selected lot.
-- **Actual result:** Not run
+- **Actual result:** Passed. The grid always matches the chosen lot.
 
 ## LT-34: FE-011
 
@@ -486,7 +486,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open Spots at 375 px.
 - **Expected result:** Numbers fit inside the tiles.
-- **Actual result:** Not run
+- **Actual result:** Passed. Checked at 360 px.
 
 ## LT-35: FE-012
 
@@ -498,7 +498,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Allow location in the browser but turn it off in the system, then open Find lots.
 - **Expected result:** City search appears after about 10 seconds.
-- **Actual result:** Not run
+- **Actual result:** Passed. City search appears after 10 seconds.
 
 ## LT-36: FE-013
 
@@ -510,7 +510,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** With 11 pending applications, open page 2 and approve the only one there.
 - **Expected result:** Page 1 opens with the other 10.
-- **Actual result:** Not run
+- **Actual result:** Passed. Page 1 opens with the other 10.
 
 ## LT-37: FE-014
 
@@ -522,7 +522,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open booking review, close the lot as manager, then press Pay.
 - **Expected result:** "This parking lot is closed." and a link back.
-- **Actual result:** Not run
+- **Actual result:** Passed. The reason is shown.
 
 ## LT-38: FE-015
 
@@ -534,7 +534,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Cause an error message on login and on My Lots.
 - **Expected result:** Darker red text, easy to read.
-- **Actual result:** Not run
+- **Actual result:** Passed. Login and My Lots errors: 4.5 or more.
 
 ## LT-39: FE-016
 
@@ -546,7 +546,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Register with a name longer than 100 characters.
 - **Expected result:** The message says the name is too long.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-40: FE-017
 
@@ -558,7 +558,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Search a city with one lot. Set the duration to 1 hour.
 - **Expected result:** "1 LOT IN" and "1 hr".
-- **Actual result:** Not run
+- **Actual result:** Passed. 1 LOT IN and 1 hr.
 
 ## LT-41: PD-01, BE-011
 
@@ -569,7 +569,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Try to save a lot with a minimum price of 0, then a spot with price 0 in bulk create.
 - **Expected result:** Both are refused with a clear message.
-- **Actual result:** Not run
+- **Actual result:** Passed. Lot form, bulk form and API.
 
 ## LT-42: PD-02, BE-014
 
@@ -580,7 +580,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Delete a vehicle that has a confirmed booking. Cancel the booking, wait until it is cancelled, delete again.
 - **Expected result:** First a refusal with only a Close button, then the vehicle is deleted.
-- **Actual result:** Not run
+- **Actual result:** Passed. Refused with only Close, deleted after the cancel.
 
 ## LT-43: PD-03, BE-016
 
@@ -591,7 +591,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Book a spot, then book another spot with the same vehicle.
 - **Expected result:** The second booking is refused with the reason.
-- **Actual result:** Not run
+- **Actual result:** Passed. The reason is shown on the page.
 
 ## LT-44: PD-04, BE-024
 
@@ -602,7 +602,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Save a lot with 18:00 to 02:00, then with 18:00 to 18:00.
 - **Expected result:** The first is saved, the second is refused on the closing time.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-45: PD-05, BE-004
 
@@ -613,7 +613,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Delete a lot with a confirmed booking through the API. Finish the booking and delete again.
 - **Expected result:** 409 first. Then the lot disappears from search, and the old booking still shows its name.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-46: PD-06, BE-019
 
@@ -624,7 +624,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Create a lot, add 3 spots, book one.
 - **Expected result:** "No spots added yet", then 3 spots, and 2 available for drivers.
-- **Actual result:** Not run
+- **Actual result:** Passed. 3 spots, then 2 available after a booking.
 
 ## LT-47: PD-07, BE-026
 
@@ -635,7 +635,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Read a payment by id as the manager of the lot, then as another manager.
 - **Expected result:** 200, then 404.
-- **Actual result:** Not run
+- **Actual result:** Passed. 200, then 404. Needs the service key in Payment, see the report.
 
 ## LT-48: PD-08, BE-028
 
@@ -646,7 +646,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** As admin delete your own account through the API.
 - **Expected result:** 409, the account still works.
-- **Actual result:** Not run
+- **Actual result:** Passed. 409. But the account could still be deactivated, see F3. Fixed on 28 December 2026.
 
 ## LT-49: PD-09, BE-029
 
@@ -657,7 +657,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Book 1 hour, pay, do not check in, wait until the paid time is over.
 - **Expected result:** The page names the deadline. Then the booking is No-show, the spot is free, there is no refund, and the email says so.
-- **Actual result:** Not run
+- **Actual result:** Passed. No-show, spot free, no refund, email sent. The time was moved in the test database.
 
 ## LT-50: PD-10, BE-005
 
@@ -668,7 +668,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Stop ParkingLot, press Pay, start it again, press Try again.
 - **Expected result:** "Nothing was booked or charged", then the payment opens.
-- **Actual result:** Not run
+- **Actual result:** Passed. Nothing was booked or charged, then Try again opened the payment.
 
 ## LT-51: PD-11, BE-030
 
@@ -679,7 +679,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Pay with RabbitMQ stopped, then start RabbitMQ again within the payment time.
 - **Expected result:** The booking becomes Confirmed by itself.
-- **Actual result:** Not run
+- **Actual result:** Passed. Confirmed by itself.
 
 ## LT-52: PD-12, BE-022
 
@@ -690,7 +690,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Save a lot with an address that does not exist.
 - **Expected result:** A message asks for street, city and country. The API answers 400.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-53: PD-14, FE-018
 
@@ -701,7 +701,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open the edit address of another manager's lot.
 - **Expected result:** Back to My Lots with "You don't have permission", still logged in.
-- **Actual result:** Not run
+- **Actual result:** Failed. The form opens. Saving is refused with 403. See F6.
 
 ## LT-54: PD-15, FE-019
 
@@ -712,7 +712,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Press Pay as a driver with a phone number in the profile.
 - **Expected result:** The page mentions the sharing, and the Razorpay form is filled in.
-- **Actual result:** Not run
+- **Actual result:** Passed. Sharing is mentioned; name, email and phone are filled in. Razorpay leaves out numbers it finds implausible, for example 9876543210.
 
 ## LT-55: PD-16, FE-020
 
@@ -723,7 +723,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Allow location on a phone and on a computer.
 - **Expected result:** A list of real nearby lots, one column on a phone and two on a computer, no map.
-- **Actual result:** Not run
+- **Actual result:** Partly. With a simulated location in the browser.
 
 ## LT-56: Audit 19
 
@@ -734,7 +734,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Sign in. Look at the storage and cookies in the browser tools. Reload the page. Wait 16 minutes and open My bookings.
 - **Expected result:** No token in `localStorage`. The cookie is HttpOnly. The reload and the wait do not sign you out.
-- **Actual result:** Not run
+- **Actual result:** Passed. Still signed in after 16 minutes: the token was renewed and My bookings opened. A reload works too.
 
 ## LT-57: Audit 19
 
@@ -745,7 +745,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open two tabs. Reload both at once. Then sign out in one.
 - **Expected result:** Both stay signed in after the reload. After the sign-out the second tab goes to the login page.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-58: Audit 19
 
@@ -756,7 +756,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Sign in on two browsers. Change the password in one. In another run, suspend the user as admin.
 - **Expected result:** The other browser asks for a new sign-in within 15 minutes.
-- **Actual result:** Not run
+- **Actual result:** Passed. The other session cannot be renewed.
 
 ## LT-59: Audit 18
 
@@ -767,7 +767,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Enter a wrong password ten times, slowly enough for the limit per IP. Then enter the right one.
 - **Expected result:** A message to wait, also for the right password. It works again after the time shown.
-- **Actual result:** Not run
+- **Actual result:** Passed. Page asks to wait. The 15 minutes were moved in the test database. The notice counts in seconds (898) and is gone after about 6 seconds.
 
 ## LT-60: Audit 18
 
@@ -778,7 +778,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Run behind nginx. Use up the login limit from one phone. Sign in from another network.
 - **Expected result:** Only the first phone is limited.
-- **Actual result:** Not run
+- **Actual result:** Passed. Behind nginx: phone A was refused after 5 attempts, also with a faked X-Forwarded-For. Phone B could still try.
 
 ## LT-61: Audit 5
 
@@ -789,7 +789,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Use a driver with more than 20 bookings. Press Show more until the end. Check in, cancel and open details on a later page.
 - **Expected result:** No booking is missing or doubled. All actions work on later pages.
-- **Actual result:** Not run
+- **Actual result:** Passed. Check-in and cancel on a later page work, list stays complete.
 
 ## LT-62: Audit 5
 
@@ -800,7 +800,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Create 200 spots, then try 201.
 - **Expected result:** 200 work. 201 shows the reason.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-63: Audit 6
 
@@ -811,7 +811,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open the lists of lots as admin, then stop Auth and reload.
 - **Expected result:** Names are shown. Without Auth the list still opens, without names.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-64: Audit 7 and 19
 
@@ -822,7 +822,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Run the production build behind the nginx example. Make a payment in Razorpay test mode. Watch the browser console.
 - **Expected result:** The payment window opens. No blocked content in the console. Scripts arrive compressed.
-- **Actual result:** Not run
+- **Actual result:** Passed. Real test-mode payment through nginx and HTTPS. Nothing blocked by the content policy. Files over 1 KB arrive as gzip.
 
 ## LT-65: Audit 8 and 10
 
@@ -833,7 +833,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Slow the network down in the browser tools. Open each page. Run Lighthouse.
 - **Expected result:** No jump when the content arrives. Note the CLS value; below 0.1 is good.
-- **Actual result:** Not run
+- **Actual result:** Failed. Manager bookings at 360 px: 0.163. Others below 0.05. Lighthouse not run. See F7.
 
 ## LT-66: Audit 11 and 12
 
@@ -844,7 +844,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open lot details, My Vehicles, My Lots and Spots at 360 px. Search for a city without lots. Open Spots as a manager without lots.
 - **Expected result:** No sideways scrolling. The buttons lead to the next step.
-- **Actual result:** Not run
+- **Actual result:** Passed. Checked at 360 px.
 
 ## LT-67: Audit 13
 
@@ -855,7 +855,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Scroll down My bookings, open one, go back. Turn on less motion in the system settings.
 - **Expected result:** The list is where it was, or at the top when it had to load again. Placeholders do not pulse.
-- **Actual result:** Not run
+- **Actual result:** Passed. After Back the list had loaded again and was at the top. No pulsing with less motion.
 
 ## LT-68: Audit 16
 
@@ -866,7 +866,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Open the address of a pending lot as a driver, its manager and an admin.
 - **Expected result:** The driver sees "Lot not found". The other two see the lot.
-- **Actual result:** Not run
+- **Actual result:** Passed.
 
 ## LT-69: Audit 20 and 31
 
@@ -877,7 +877,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Follow `docs/DEPLOYMENT.md` on a test server. Then go back to the version before.
 - **Expected result:** All services become ready. The rollback works without data loss.
-- **Actual result:** Not run
+- **Actual result:** Failed. Migrations ran and all services became ready, but the Gateway answers 502 for every API call (F9 in the report). With a workaround everything works. Going back was tested with Auth, the only service with a new migration: no data lost. F9 was fixed on 28 December 2026 and checked with Gateway, Auth and Payment; the whole setup was not run again.
 
 ## LT-70: Audit 21
 
@@ -888,7 +888,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Stop RabbitMQ. Register a driver and start a booking. Start RabbitMQ again.
 - **Expected result:** The email and the payment order arrive after the restart, once each.
-- **Actual result:** Not run
+- **Actual result:** Passed. Each once.
 
 ## LT-71: Audit 21 and 24
 
@@ -899,7 +899,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Use a wrong mail server address for a minute, then the right one. Do the same with the Razorpay address in test mode.
 - **Expected result:** One email arrives. The booking gets its payment order.
-- **Actual result:** Not run
+- **Actual result:** Passed. Refunds behave differently, see F4.
 
 ## LT-72: Audit 23 and 29
 
@@ -910,7 +910,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Stop Redis and look at `/health/live` and `/health/ready`. Stop Spot and try to book.
 - **Expected result:** Live stays healthy. Booking answers within seconds with a clear message.
-- **Actual result:** Not run
+- **Actual result:** Failed. Health and Spot are correct. With Redis stopped, booking gives 500. See F5.
 
 ## LT-73: Audit 25
 
@@ -921,7 +921,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Pay in Razorpay test mode, then cancel. Repeat five times.
 - **Expected result:** Every cancellation gives one refund and one email.
-- **Actual result:** Not run
+- **Actual result:** Failed. Four real payments, one refund each at Razorpay, but one was recorded as failed. See F1. Fixed on 28 December 2026, checked with a stand-in for Razorpay.
 
 ## LT-74: Audit 26
 
@@ -932,7 +932,7 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Run both scripts on the test server.
 - **Expected result:** The restore test succeeds, and the tables hold the expected rows.
-- **Actual result:** Not run
+- **Actual result:** Passed. On the test databases, with a throw-away key.
 
 ## LT-75: Audit 27, 28 and 32
 
@@ -943,4 +943,4 @@
 - **Needs live testing:** The behaviour in the running application.
 - **Steps:** Connect a collector. Make one booking. Stop Payment for ten minutes.
 - **Expected result:** One trace shows the booking across the services. An alert arrives. No email address or token in the logs.
-- **Actual result:** Not run
+- **Actual result:** Passed. One trace shows the booking across all 8 services. Payment was stopped for 10 minutes: alert after 2.5 minutes, resolved afterwards. No tokens in the logs; only the admin email when the first admin is created. Some other alerts cannot fire (F10, F11).

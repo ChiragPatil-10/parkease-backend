@@ -36,5 +36,5 @@ The limits in the rules are starting points. Adjust them after two weeks of real
 
 ## When an alert arrives
 
-- **RefundFailed:** find the payment with status `RefundFailed`. Look it up in the Razorpay Dashboard first: the refund may exist although the answer was lost. Refund by hand only when it does not. Nothing retries a refund automatically, on purpose.
+- **RefundFailed:** find the payment with status `RefundFailed`. ParkEase already looked for the refund at Razorpay and did not find it, or could not ask. Look it up in the Razorpay Dashboard first: it may have appeared later. Refund by hand only when it does not. Nothing retries a refund automatically, on purpose.
 - **MessagesInErrorQueue:** read the exception in the message headers in RabbitMQ, fix the cause, then move the message back with "Move messages". Consumers tolerate a message that arrives twice.

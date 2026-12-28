@@ -9,9 +9,10 @@ COPY protos protos
 COPY src src
 RUN test -n "$SERVICE" || (echo "Pass --build-arg SERVICE=<name>" && exit 1)
 RUN dotnet publish "src/Services/ParkEase.$SERVICE/ParkEase.$SERVICE.API/ParkEase.$SERVICE.API.csproj" \
-      -c Release -o /app -p:UseAppHost=false \
- && printf '#!/bin/sh\nexec dotnet "ParkEase.%s.API.dll" "$@"\n' "$SERVICE" > /app/start \
- && chmod +x /app/start
+      -c Release -o /app -p:UseAppHost=true \
+ && mv "/app/ParkEase.$SERVICE.API" /app/start
+# "start" is the program itself, not a shell script: /bin/sh drops environment variables with a "-" in the name,
+# such as ReverseProxy__Clusters__auth-cluster__..., and the Gateway would not find the services.
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app

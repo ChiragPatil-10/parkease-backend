@@ -163,10 +163,11 @@ public sealed class AuthController : ControllerBase
         return Ok(ApiResponse<object>.Ok(new { }, "Password changed successfully."));
     }
 
-    /// <summary>Deactivate own account.</summary>
+    /// <summary>Deactivate own account. Not for admins.</summary>
     [Authorize]
     [HttpDelete("deactivate")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Deactivate(CancellationToken ct)
     {
         var userId = GetCurrentUserId();

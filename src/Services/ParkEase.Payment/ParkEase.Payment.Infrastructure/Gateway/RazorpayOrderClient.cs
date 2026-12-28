@@ -115,7 +115,7 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
         {
             var parsed = JsonSerializer.Deserialize<RazorpayOrderResponse>(raw);
             if (parsed is null || string.IsNullOrWhiteSpace(parsed.Id))
-                throw new PaymentGatewayException("Razorpay refund response did not contain a refund id.");
+                throw new PaymentGatewayException("Razorpay refund response did not contain a refund id.", isTemporary: true);
 
             _logger.LogInformation(
                 "[RAZORPAY] Refund {RefundId} created for payment {PaymentId} (booking {BookingId})",
@@ -124,7 +124,29 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
         }
         catch (JsonException ex)
         {
-            throw new PaymentGatewayException("Razorpay returned a malformed refund response.", ex);
+            throw new PaymentGatewayException("Razorpay returned a malformed refund response.", ex, isTemporary: true);
+        }
+    }
+
+    public async Task<string?> FindRefundAsync(
+        string razorpayPaymentId, long amountInPaise, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"v1/payments/{Uri.EscapeDataString(razorpayPaymentId)}/refunds");
+        var raw = await SendAsync(request, "look up the refunds", ct);
+
+        try
+        {
+            var refunds = JsonSerializer.Deserialize<RazorpayRefundList>(raw)?.Items
+                ?? throw new PaymentGatewayException("Razorpay returned an unreadable list of refunds.");
+
+            // "pending" counts: Razorpay accepted the refund and is carrying it out.
+            return refunds.FirstOrDefault(r =>
+                !string.IsNullOrWhiteSpace(r.Id) && r.Amount >= amountInPaise && r.Status != "failed")?.Id;
+        }
+        catch (JsonException ex)
+        {
+            throw new PaymentGatewayException("Razorpay returned a malformed list of refunds.", ex);
         }
     }
 
@@ -164,6 +186,14 @@ public sealed class RazorpayOrderClient : IPaymentGatewayClient
         [property: JsonPropertyName("amount")]  long   Amount,
         [property: JsonPropertyName("speed")]   string Speed,
         [property: JsonPropertyName("receipt")] string Receipt);
+
+    private sealed record RazorpayRefundList(
+        [property: JsonPropertyName("items")] List<RazorpayRefund>? Items);
+
+    private sealed record RazorpayRefund(
+        [property: JsonPropertyName("id")]     string? Id,
+        [property: JsonPropertyName("amount")] long    Amount,
+        [property: JsonPropertyName("status")] string? Status);
 
     private sealed record RazorpayOrderRequest(
         [property: JsonPropertyName("amount")]   long   Amount,

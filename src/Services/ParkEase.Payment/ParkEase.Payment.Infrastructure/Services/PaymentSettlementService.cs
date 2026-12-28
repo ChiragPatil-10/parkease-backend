@@ -14,6 +14,15 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
     private readonly IEventPublisher        _publisher;
     private readonly ILogger<PaymentSettlementService> _logger;
 
+    /// <summary>
+    /// The waits before each look for a refund whose answer was lost: Razorpay may still be working on it.
+    /// </summary>
+    public IReadOnlyList<TimeSpan> RefundLookupDelays { get; init; } =
+        [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
+
+    /// <summary>For all looks together, so that a driver who waits gets an answer before the Gateway gives up.</summary>
+    private static readonly TimeSpan RefundLookupLimit = TimeSpan.FromSeconds(15);
+
     public PaymentSettlementService(
         IPaymentRepository repo,
         IPaymentGatewayClient gateway,
@@ -92,7 +101,8 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
             return true;
         }
 
-        string refundId;
+        string? refundId = null;
+        Exception? failure = null;
         try
         {
             refundId = await _gateway.RefundPaymentAsync(
@@ -104,16 +114,23 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
         }
         catch (Exception ex)
         {
+            // No answer, or "already refunded" after an earlier attempt: the money may be on its way back.
+            failure  = ex;
+            refundId = await FindRefundAsync(payment, ex, ct);
+        }
+
+        if (refundId is null)
+        {
             PaymentMetrics.RefundsFailed.Add(1);
 
             // Never crash the caller or retry forever: record it so someone can refund by hand.
-            _logger.LogError(ex,
+            _logger.LogError(failure,
                 "[PAYMENT] REFUND FAILED for payment {PaymentId} (booking {BookingId}, {RazorpayPaymentId}) — needs a manual refund.",
                 payment.PaymentId, payment.BookingId, payment.RazorpayPaymentId);
 
             try
             {
-                payment.MarkRefundFailed(ex.Message);
+                payment.MarkRefundFailed(failure?.Message ?? string.Empty);
                 await _repo.UpdateAsync(payment, ct);
             }
             catch (Exception saveEx) when (saveEx is not OperationCanceledException)
@@ -134,6 +151,48 @@ public sealed class PaymentSettlementService : IPaymentSettlementService
         await PublishRefundedAsync(payment, ct);
         await _repo.UpdateAsync(payment, ct);
         return true;
+    }
+
+    /// <summary>
+    /// Asks Razorpay whether a refund that seemed to fail exists after all. It never sends the refund again.
+    /// Null when there is none, or when Razorpay cannot say.
+    /// </summary>
+    private async Task<string?> FindRefundAsync(PaymentEntity payment, Exception failure, CancellationToken ct)
+    {
+        // After a clear answer from Razorpay one look is enough; after a lost answer it may appear a little later.
+        var looks = failure is PaymentGatewayException { IsTemporary: true } ? RefundLookupDelays : [TimeSpan.Zero];
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(RefundLookupLimit);
+        try
+        {
+            foreach (var delay in looks)
+            {
+                await Task.Delay(delay, limit.Token);
+                try
+                {
+                    var refundId = await _gateway.FindRefundAsync(
+                        payment.RazorpayPaymentId!, payment.AmountInPaise, limit.Token);
+                    if (refundId is null)
+                        continue;
+
+                    _logger.LogWarning(failure,
+                        "[PAYMENT] The refund request for payment {PaymentId} failed, but Razorpay has refund {RefundId}.",
+                        payment.PaymentId, refundId);
+                    return refundId;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex,
+                        "[PAYMENT] Could not look up the refunds of payment {PaymentId}.", payment.PaymentId);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning("[PAYMENT] Gave up looking for a refund of payment {PaymentId}.", payment.PaymentId);
+        }
+        return null;
     }
 
     private static PaymentCapturedEvent ToCapturedEvent(PaymentEntity payment) =>
