@@ -39,4 +39,10 @@ public interface IPaymentGatewayClient
     /// </summary>
     Task<string> RefundPaymentAsync(
         string razorpayPaymentId, long amountInPaise, Guid bookingId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The id of a refund that already returned at least <paramref name="amountInPaise"/> of this payment, or null
+    /// when Razorpay has none. Only reads. Throws <see cref="PaymentGatewayException"/> on any failure.
+    /// </summary>
+    Task<string?> FindRefundAsync(string razorpayPaymentId, long amountInPaise, CancellationToken ct = default);
 }

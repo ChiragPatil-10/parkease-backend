@@ -30,8 +30,8 @@ public interface IPaymentSettlementService
         PaymentEntity payment, string razorpayPaymentId, CancellationToken ct = default);
 
     /// <summary>
-    /// Refunds a Captured payment through Razorpay. Never throws for a gateway failure: it logs
-    /// it and leaves the payment as RefundFailed. Returns true when the payment ended up Refunded.
+    /// Refunds a Captured payment through Razorpay. When the request fails, it first asks Razorpay whether the
+    /// refund exists after all. Never throws for a gateway failure: it logs it and leaves the payment as RefundFailed. Returns true when the payment ended up Refunded.
     /// </summary>
     Task<bool> RefundAsync(PaymentEntity payment, CancellationToken ct = default);
 }

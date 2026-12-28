@@ -21,6 +21,7 @@ public sealed class AdminService : IAdminService
     public const string CannotSuspendSelf        = "You can't suspend your own account.";
     public const string CannotSuspendAdmin       = "Admin accounts can't be suspended here.";
     public const string OnlyActiveCanBeSuspended = "Only active users can be suspended.";
+    public const string CannotDeactivateAdmin    = "Admin accounts can't be deactivated.";
     public const string CannotDeleteSelf         = "You can't delete your own account.";
     public const string CannotDeleteAdmin        = "Admin accounts can't be deleted here.";
     public const string CannotChangeAdmin        = "Admin accounts can't be changed here.";

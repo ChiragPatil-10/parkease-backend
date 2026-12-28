@@ -221,6 +221,11 @@ public sealed class AuthService : IAuthService
     private async Task DeactivateCoreAsync(Guid userId, CancellationToken ct)
     {
         var user = await GetUserOrThrowAsync(userId, ct);
+
+        // Nobody can reactivate an admin, so the last one would lock everyone out (409).
+        if (user.Role == UserRole.Admin)
+            throw new InvalidOperationException(AdminService.CannotDeactivateAdmin);
+
         user.Deactivate();
         await _users.UpdateAsync(user, ct);
 

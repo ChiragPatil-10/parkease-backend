@@ -153,6 +153,22 @@ public class AuthRefreshTokenFlowTests
     }
 
     [Test]
+    public async Task Deactivate_IsRefusedForAnAdmin_AndTheSessionGoesOn()
+    {
+        var hasher = new PasswordHasher();
+        var admin  = User.Create("Admin", "admin@example.com", hasher.Hash(Password), UserRole.Admin);
+        await new UserRepository(_db).AddAsync(admin);
+        var login = await _svc.LoginAsync(new LoginRequest("admin@example.com", Password));
+
+        // InvalidOperationException becomes 409.
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(() => _svc.DeactivateAsync(admin.UserId));
+
+        Assert.That(ex!.Message, Is.EqualTo(AdminService.CannotDeactivateAdmin));
+        Assert.That((await _db.Users.SingleAsync(u => u.UserId == admin.UserId)).IsActive, Is.True);
+        Assert.DoesNotThrowAsync(() => _svc.RefreshTokenAsync(login.RefreshToken!));
+    }
+
+    [Test]
     public async Task Refresh_ForAnInactiveUser_IsRejected_EvenWithAnUnrevokedToken()
     {
         var login = await Login();
